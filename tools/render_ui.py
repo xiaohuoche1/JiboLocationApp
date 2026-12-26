@@ -332,19 +332,19 @@ def page_locate():
             outline=C_LINE, sw=0.8)
     semi(img, lambda d: circle(d, 195 - wlab / 2 + 16, 69, 3, fill=C_ACCENT + (255,)))
     semi(img, lambda d: text(d, (195 - wlab / 2 + 24, 69), label, 13, C_TEXT, "bold", anchor="lm"))
-    round_button(img, 357, 69, 19, "info", tint=C_ACCENT)
+    round_button(img, 78, 69, 17, "info", tint=C_DIM)
 
-    # 指南针
-    shadow(img, (334, 96, 374, 136), 20, blur=10, alpha=22, dy=4)
-    semi(img, lambda d: circle(d, 354, 116, 20, fill=(255, 255, 255, 255)))
-    semi(img, lambda d: circle(d, 354, 116, 20, outline=C_LINE + (255,), width=0.8))
+    # 指南针（右上角）
+    shadow(img, (334, 49, 374, 89), 20, blur=10, alpha=22, dy=4)
+    semi(img, lambda d: circle(d, 354, 69, 20, fill=(255, 255, 255, 255)))
+    semi(img, lambda d: circle(d, 354, 69, 20, outline=C_LINE + (255,), width=0.8))
 
     def needle(d):
-        d.polygon([(px(354), px(105)), (px(357), px(116)), (px(354), px(113)), (px(351), px(116))],
+        d.polygon([(px(354), px(58)), (px(357), px(69)), (px(354), px(66)), (px(351), px(69))],
                   fill=C_ACCENT)
-        d.polygon([(px(354), px(127)), (px(357), px(116)), (px(354), px(119)), (px(351), px(116))],
+        d.polygon([(px(354), px(80)), (px(357), px(69)), (px(354), px(72)), (px(351), px(69))],
                   fill=C_FAINT)
-        circle(d, 354, 116, 1.8, fill=C_TEXT)
+        circle(d, 354, 69, 1.8, fill=C_TEXT)
     semi(img, needle)
 
     # 中心落点
@@ -358,10 +358,10 @@ def page_locate():
     semi(img, lambda d: text(d, (195, 423), coord, 11, C_TEXT, "mono", anchor="mm"))
 
     # 右侧按钮（最后一个放大镜落在右下角）
-    round_button(img, 354, 440, 22, "star", tint=C_DIM)
-    round_button(img, 354, 488, 22, "pin", tint=(255, 255, 255), bg=C_ACCENT + (255,))
-    round_button(img, 354, 536, 22, "scope", tint=C_DIM)
-    round_button(img, 354, 584, 22, "mag", tint=C_ACCENT)
+    round_button(img, 354, 152, 22, "star", tint=C_DIM)
+    round_button(img, 354, 200, 22, "scope", tint=C_DIM)
+    round_button(img, 354, 536, 22, "mag", tint=C_DIM)
+    round_button(img, 354, 584, 22, "pin", tint=(255, 255, 255), bg=C_ACCENT + (255,))
 
     # 底部面板：只有坐标 + 开关 + 主按钮
     text(ImageDraw.Draw(img), (26, 628), "落点坐标", 11, C_FAINT, "reg")

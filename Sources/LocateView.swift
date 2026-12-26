@@ -54,11 +54,23 @@ struct LocateView: View {
                 Spacer(minLength: 0)
             }
 
+            // 右上角：收藏 + 对准落点
+            VStack {
+                HStack {
+                    Spacer()
+                    topButtons
+                }
+                .padding(.trailing, 14)
+                .padding(.top, 136)
+                Spacer(minLength: 0)
+            }
+
+            // 右下角：搜索 + 当前定位
             VStack {
                 Spacer(minLength: 0)
                 HStack {
                     Spacer()
-                    sideButtons
+                    bottomButtons
                 }
                 .padding(.trailing, 14)
                 .padding(.bottom, 214)
@@ -118,7 +130,7 @@ struct LocateView: View {
     // MARK: - 顶部
 
     private var topBar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             RoundIconButton(icon: "airplane",
                             size: 42,
                             tint: store.power ? .white : Theme.textDim,
@@ -131,6 +143,8 @@ struct LocateView: View {
                     store.showToast("定位已关闭")
                 }
             }
+
+            RoundIconButton(icon: "info", size: 34, tint: Theme.textDim) { showInfo = true }
 
             Spacer(minLength: 0)
 
@@ -150,19 +164,10 @@ struct LocateView: View {
 
             Spacer(minLength: 0)
 
-            RoundIconButton(icon: "info", size: 38) { showInfo = true }
+            CompassBadge(heading: heading)
         }
         .padding(.horizontal, 14)
         .padding(.top, 6)
-    }
-
-    private var compassRow: some View {
-        HStack {
-            Spacer()
-            CompassBadge(heading: heading)
-        }
-        .padding(.trailing, 14)
-        .padding(.top, 8)
     }
 
     // MARK: - 中心落点
@@ -192,24 +197,29 @@ struct LocateView: View {
 
     // MARK: - 右侧按钮
 
-    private var sideButtons: some View {
+    private var topButtons: some View {
         VStack(spacing: 10) {
             RoundIconButton(icon: favorited ? "star.fill" : "star",
                             size: 44,
                             tint: favorited ? Theme.warn : Theme.textDim) {
                 store.favorite(lat: center.latitude, lng: center.longitude, name: store.placeName)
             }
-            RoundIconButton(icon: "location.fill", size: 44, tint: .white, background: Theme.accent) {
-                locator.request()
-                if locator.denied { store.showToast("未获得定位权限，请在系统设置里打开") }
-            }
             RoundIconButton(icon: "scope", size: 44) {
                 focus(on: CLLocationCoordinate2D(latitude: store.latitude, longitude: store.longitude),
                       animated: true)
                 store.showToast("已对准落点")
             }
+        }
+    }
+
+    private var bottomButtons: some View {
+        VStack(spacing: 10) {
             RoundIconButton(icon: "magnifyingglass", size: 44) {
                 showSearch = true
+            }
+            RoundIconButton(icon: "location.fill", size: 44, tint: .white, background: Theme.accent) {
+                locator.request()
+                if locator.denied { store.showToast("未获得定位权限，请在系统设置里打开") }
             }
         }
     }
