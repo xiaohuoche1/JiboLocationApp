@@ -4,15 +4,25 @@
 
 ## 一、界面结构
 
-底栏三页，深色玻璃卡片风格，主色薄荷绿 `#2EE6A8` → 青蓝 `#34C4FF` 渐变。
+底栏四格浮动胶囊：**虚拟定位 / 应用选择 / 定位记录 / 我的**。浅色主题，主色 `#0A84FF`，主页地图用 MapKit（中国区数据本身就来自高德，和系统地图一致），中间固定落点。
 
 | 页 | 内容 |
 | --- | --- |
-| 定位 | 坐标大卡（纬度 / 经度 / 地点名）、启用开关、修改坐标（纬度、经度、地点名 + 保存）、生效范围摘要 |
-| 应用选择 | 美团众包 / 蜂鸟众包 / 京东秒送 / 达达骑手 四行勾选，右上角「已选 N」，全选 / 清空 |
-| 我的 | 品牌头（季伯定位 + 版本号）、**开发者：季伯腾**、**生效模式：○ 全局 ○ 指定应用**（只有这两项） |
+| 虚拟定位 | 全屏地图 + 中央落点（白圈蓝点）+ 坐标胶囊；左侧回到落点、右侧三颗圆钮（☆ 收藏当前落点 / 定位到真实位置 / 对准落点）；底部白卡：落点坐标、手动输入经纬度、地点名、总开关、「保存并应用」 |
+| 应用选择 | **扫描手机里真实安装的应用**（不是写死的四个），搜索框 + 筛选（全部 / 已选 / 收藏 / 含系统），每行 = 图标 + 应用名 + bundle id + ☆ 收藏 + 勾选框；收藏的应用排最前，右上角「已选 N」，底部全选 / 清空 / 重新扫描 |
+| 定位记录 | 保存过的落点列表（最多 30 条），每条显示地点名、坐标、时间，「使用」一键回到该坐标，可单条删除或清空；当前落点标「当前」 |
+| 我的 | 品牌头（季伯定位 + 版本）、**开发者：季伯腾**、**生效模式：○ 全局 ○ 指定应用** |
 
-界面预览在 `preview/`（代码绘制，非生图），图标在 `Resources/Assets.xcassets/AppIcon.appiconset`。
+界面预览在 `preview/`（代码绘制，非生图），渲染脚本 `tools/render_ui.py`；图标在 `Resources/Assets.xcassets/AppIcon.appiconset`。
+
+### 应用列表怎么来的
+
+`AppScanner` 两条通道，前者失败自动退后者：
+
+1. `LSApplicationWorkspace` → `defaultWorkspace()` → `allInstalledApplications()`，取 `bundleIdentifier` / `localizedName` / `applicationType` / `bundleURL`，图标从应用目录的 `Info.plist` 里找 `CFBundleIconFiles` 对应 png。
+2. 直接扫 `/var/containers/Bundle/Application` 与 `/Applications` 的 `*.app/Info.plist`。
+
+两条都依赖 App 的 `platform-application` + `com.apple.private.security.no-sandbox` 权限（`Entitlements.plist` 已带），普通签名的沙盒 App 扫不到别家应用，这是 iOS 的硬限制。
 
 ## 二、配置契约（注入端按这个读）
 
