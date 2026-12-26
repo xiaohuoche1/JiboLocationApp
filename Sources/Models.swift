@@ -27,7 +27,7 @@ enum EffectMode: Int, CaseIterable {
     var detail: String {
         switch self {
         case .global: return "手机上所有应用都使用这一份坐标"
-        case .selected: return "只有勾选的应用使用这一份坐标"
+        case .selected: return "只有勾选的应用使用这一份坐标（需注入，未注入时按全局生效）"
         }
     }
 }

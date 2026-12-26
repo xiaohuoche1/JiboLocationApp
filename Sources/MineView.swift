@@ -7,6 +7,16 @@ struct MineView: View {
         PrefBridge.verify(lat: store.latitude, lng: store.longitude)
     }
 
+    private var modeHint: String {
+        if store.mode == .selected {
+            if store.enabledCount == 0 {
+                return "已选「指定应用」但还没勾选应用 —— 去「应用选择」挑一个。"
+            }
+            return "系统级模拟只能全局生效；要让某几个 App 单独改定位，需要注入到这些 App（越狱侧），挑好名单我来出注入包。"
+        }
+        return "全局：接管系统定位，所有 App 看到的都是这份坐标。"
+    }
+
     private var version: String {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
     }
@@ -145,9 +155,7 @@ struct MineView: View {
                             .foregroundColor(writeOK ? Theme.textDim : Theme.warn)
                     }
 
-                    Text(store.mode == .selected && store.enabledCount == 0
-                         ? "当前为指定应用，但还没勾选任何应用 —— 去「应用选择」挑一个"
-                         : "改到其它 App 的定位，靠注入端（tweak）读这份配置回传坐标；本 App 只负责写")
+                    Text(modeHint)
                         .font(.system(size: 10.5))
                         .foregroundColor(Theme.textFaint)
                         .fixedSize(horizontal: false, vertical: true)
