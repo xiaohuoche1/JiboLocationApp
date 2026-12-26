@@ -27,7 +27,7 @@ final class SearchModel: ObservableObject {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else {
             results = []
-            message = "输入地名或地址，例如「朔城区张辽路」「天安门」"
+            message = "输入地名或地址，例如「人民广场」「火车站」"
             return
         }
         loading = true
@@ -172,7 +172,7 @@ struct AddressSearchView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(Theme.textFaint)
-            TextField("搜地名或地址，如「朔城区张辽路」", text: $model.query)
+            TextField("搜地名或地址", text: $model.query)
                 .font(.system(size: 13.5))
                 .foregroundColor(Theme.text)
                 .submitLabel(.search)
