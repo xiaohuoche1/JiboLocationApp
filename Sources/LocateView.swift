@@ -131,6 +131,9 @@ struct LocateView: View {
             AddressSearchView(around: center) { coordinate, name in
                 focus(on: coordinate, animated: true)
                 if !name.isEmpty { store.placeName = name }
+                // 点一下就直接定位并接管，不再让用户按「保存并应用」
+                if !store.power { store.power = true }
+                store.apply(lat: coordinate.latitude, lng: coordinate.longitude, name: name)
                 store.showToast("已定位到 \(name)")
             }
         }
