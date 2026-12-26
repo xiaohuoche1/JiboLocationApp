@@ -213,6 +213,10 @@ final class Store: ObservableObject {
 
         insertRecord(name: finalName, lat: lat, lng: lng)
         syncLocationSimulation(force: true)
+        // 半秒后再补推一次，让系统与其它 App 在两秒内就切到新位置
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            self?.syncLocationSimulation(force: true)
+        }
         if active {
             showToast(simActive ? "已接管系统定位" : "坐标已存，系统模拟接口不可用")
         } else {

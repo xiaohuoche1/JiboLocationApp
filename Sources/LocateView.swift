@@ -13,7 +13,8 @@ struct LocateView: View {
     @State private var appleFailed = false
     @State private var showInfo = false
     @State private var showSearch = false
-    @State private var pulse = false
+    /// 用户自己动过地图（长按 / 缩放 / 双击），之后不让自动定位把视野拽走
+    @State private var userMoved = false
     @State private var zoomDelta = 0
     /// 每次「当前定位」加一，触发放大到约 3 公里视野
     @State private var fitToken = 0
@@ -50,6 +51,7 @@ struct LocateView: View {
                              headingDegrees: heading.degrees,
                              followHeading: followHeading,
                              onDoubleTap: {
+                                 userMoved = true
                                  followHeading.toggle()
                                  store.showToast(followHeading ? "已跟随手机方向，双击回正北" : "地图已回正北")
                              },
@@ -57,6 +59,7 @@ struct LocateView: View {
                                  center = c
                              },
                              onLongPress: { c in
+                                 userMoved = true
                                  center = c
                                  token += 1
                                  if !store.power { store.power = true }
@@ -76,6 +79,7 @@ struct LocateView: View {
                                      center = c
                                  },
                                  onLongPress: { c in
+                                     userMoved = true
                                      center = c
                                      token += 1
                                      if !store.power { store.power = true }
@@ -83,6 +87,7 @@ struct LocateView: View {
                                      store.showToast("已定位到长按位置")
                                  },
                                  onDoubleTap: {
+                                     userMoved = true
                                      followHeading.toggle()
                                      store.showToast(followHeading ? "已跟随手机方向，双击回正北" : "地图已回正北")
                                  },
@@ -155,8 +160,10 @@ struct LocateView: View {
         }
         .onChange(of: locator.coordinate?.latitude ?? 0) { value in
             guard value != 0, let c = locator.coordinate else { return }
-            focus(on: c, animated: true)
-            fitToken += 1
+            if !userMoved {
+                focus(on: c, animated: true)
+                fitToken += 1
+            }
             if let acc = locator.accuracy {
                 store.showToast(String(format: "当前定位 · 误差约 %.0f 米", acc))
             }
@@ -243,12 +250,10 @@ struct LocateView: View {
     private var marker: some View {
         VStack(spacing: 7) {
             ZStack {
-                // 呼吸光环
+                // 静态光环（不呼吸、不随缩放变化）
                 Circle()
-                    .fill(Theme.accent.opacity(0.15))
-                    .frame(width: 24, height: 24)
-                    .scaleEffect(pulse ? 2.0 : 1)
-                    .opacity(pulse ? 0 : 0.85)
+                    .stroke(Theme.accent.opacity(0.28), lineWidth: 2)
+                    .frame(width: 32, height: 32)
 
                 // 朝向箭头：跟随模式指屏幕上方，正北模式指手机实际朝向
                 Triangle()
@@ -299,11 +304,6 @@ struct LocateView: View {
         }
         .offset(y: -10)
         .allowsHitTesting(false)
-        .onAppear {
-            withAnimation(.easeOut(duration: 2.0).repeatForever(autoreverses: false)) {
-                pulse = true
-            }
-        }
     }
 
     // MARK: - 右侧按钮
@@ -311,6 +311,7 @@ struct LocateView: View {
     private var zoomPad: some View {
         VStack(spacing: 0) {
             Button {
+                userMoved = true
                 withAnimation(nil) { zoomDelta += 1 }
             } label: {
                 Image(systemName: "plus")
@@ -323,6 +324,7 @@ struct LocateView: View {
             Rectangle().fill(Theme.stroke).frame(width: 22, height: 1)
 
             Button {
+                userMoved = true
                 withAnimation(nil) { zoomDelta -= 1 }
             } label: {
                 Image(systemName: "minus")
