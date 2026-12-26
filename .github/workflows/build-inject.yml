@@ -1,0 +1,28 @@
+name: Build Inject Dylib
+on:
+  push:
+    paths:
+      - 'Inject/**'
+      - '.github/workflows/build-inject.yml'
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile
+        run: |
+          set -e
+          mkdir -p out
+          xcrun -sdk iphoneos clang -arch arm64 -dynamiclib -fobjc-arc \
+            -miphoneos-version-min=15.0 \
+            -framework Foundation -framework CoreLocation -framework UIKit \
+            -install_name @executable_path/JiboLocInject.dylib \
+            -o out/JiboLocInject.dylib Inject/JiboLocInject.m
+          codesign -f -s - out/JiboLocInject.dylib
+          lipo -info out/JiboLocInject.dylib
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JiboLocInject
+          path: out/JiboLocInject.dylib
