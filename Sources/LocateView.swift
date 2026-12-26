@@ -15,6 +15,8 @@ struct LocateView: View {
     @State private var zoomDelta = 0
     /// 每次「当前定位」加一，触发放大到约 3 公里视野
     @State private var fitToken = 0
+    /// 每次进来先贴到当前定位；「当前定位」按钮再放到 3 公里
+    @State private var fitMeters: CGFloat = 250
     /// 双击地图：跟随手机朝向旋转
     @State private var followHeading = false
 
@@ -39,7 +41,7 @@ struct LocateView: View {
             AMapView(focus: center,
                      focusToken: token,
                      zoomDelta: zoomDelta,
-                     fitMeters: 3000,
+                     fitMeters: fitMeters,
                      fitToken: fitToken,
                      headingDegrees: heading.degrees,
                      followHeading: followHeading,
@@ -103,8 +105,14 @@ struct LocateView: View {
             heading.start()
             guard !loaded else { return }
             loaded = true
+            // 打开就贴当前定位，先给个大范围占位，取到真位置再收近
             focus(on: CLLocationCoordinate2D(latitude: store.latitude, longitude: store.longitude),
                   animated: false)
+            store.suspendSimulationForRealFix()
+            locator.shiftToGCJ = store.chinaShift
+            fitMeters = 250
+            fitToken += 1
+            locator.request()
         }
         .onDisappear { heading.stop() }
         .onChange(of: store.coordText) { _ in
@@ -317,6 +325,7 @@ struct LocateView: View {
                     locator.shiftToGCJ = store.chinaShift
                     locator.request()
                     // 先把视野收到 3 公里，取到真实坐标后再居中对齐
+                    fitMeters = 3000
                     fitToken += 1
                     if locator.denied { store.showToast("未获得定位权限，请在系统设置里打开") }
                 }
