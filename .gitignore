@@ -1,0 +1,7 @@
+build/
+DerivedData/
+out/
+*.ipa
+preview/
+icon-preview.png
+.DS_Store
