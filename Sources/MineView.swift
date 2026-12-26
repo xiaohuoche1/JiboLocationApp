@@ -65,9 +65,6 @@ struct MineView: View {
                     Text("季伯定位")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundColor(.white)
-                    Text("v\(version) · winaviation-tweaks")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundColor(.white.opacity(0.82))
                 }
 
                 Spacer(minLength: 0)
