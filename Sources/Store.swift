@@ -89,10 +89,21 @@ final class Store: ObservableObject {
     // MARK: - 系统定位模拟
 
     /// 把「开关 + 坐标」推给 locationd：active 时接管，否则停掉
+    /// 指定应用模式只能靠注入生效；本机不再推全局模拟，免得「选了应用却全机生效」
+    var canSimulateGlobally: Bool {
+        active && mode == .global
+    }
+
     func syncLocationSimulation(force: Bool = false) {
         let signature = active ? String(format: "%d|%.7f|%.7f|%d", 1, latitude, longitude, chinaShift ? 1 : 0) : "off"
         if !force && signature == simSignature { return }
         simSignature = signature
+
+        if !canSimulateGlobally {
+            JiboLocSimStop()
+            simActive = false
+            return
+        }
 
         if active {
             // 系统模拟走 WGS-84，落点是高德瓦片上的 GCJ-02，这里换回去
@@ -123,8 +134,10 @@ final class Store: ObservableObject {
 
     var activeText: String {
         guard power else { return "未启用" }
-        if mode == .selected && enabledCount == 0 { return "待选择应用" }
-        return "已生效"
+        if mode == .selected {
+            return enabledCount == 0 ? "待选择应用" : "待注入生效"
+        }
+        return simActive ? "已生效" : "已开启"
     }
 
     var active: Bool {
@@ -217,8 +230,10 @@ final class Store: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
             self?.syncLocationSimulation(force: true)
         }
-        if active {
+        if canSimulateGlobally {
             showToast(simActive ? "已接管系统定位" : "坐标已存，系统模拟接口不可用")
+        } else if power && mode == .selected {
+            showToast("已保存：指定应用需注入包才生效")
         } else {
             showToast("坐标已存，总开关没开")
         }
