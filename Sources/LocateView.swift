@@ -114,8 +114,7 @@ struct LocateView: View {
         }
         .alert(isPresented: $showInfo) {
             Alert(title: Text("怎么用"),
-                  message: Text("· 拖动地图，中间落点就是目标坐标\n· 长按地图任意位置，落点直接跳过去\n· 右上角指南针显示手机朝向（红针指北）\n· 右下角放大镜：搜地名，点结果即落点
-· 总开关打开即接管系统定位（无需越狱注入）\n\n当前：\(store.mode.title) · \(store.scopeText)\n配置域：local.jibo.location"),
+                  message: Text("· 左上角飞机：亮=已开启定位接管，灭=已关闭，点一下切换\n· 右上角指南针：显示手机朝向（红针指北）\n· 拖动地图，中间蓝点就是落点；长按地图直接定位到手指处\n· 右下角：放大镜搜地名（点结果即落点）、箭头回到当前定位\n· 右上星标收藏、准星回到已保存落点\n\n当前：\(store.mode.title) · \(store.scopeText)\n配置域：local.jibo.location"),
                   dismissButton: .default(Text("知道了")))
         }
         .sheet(isPresented: $showSearch) {

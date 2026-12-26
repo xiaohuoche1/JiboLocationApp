@@ -44,6 +44,11 @@ struct RecordEntry: Codable, Identifiable {
         String(format: "%.6f, %.6f", lat, lng)
     }
 
+    /// 记录页展示：先经度后纬度
+    var lngLatText: String {
+        String(format: "经度 %.6f  纬度 %.6f", lng, lat)
+    }
+
     var timeText: String {
         let f = DateFormatter()
         let cal = Calendar.current

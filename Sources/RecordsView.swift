@@ -18,9 +18,10 @@ struct RecordsView: View {
                                 let entry = store.records[i]
                                 RecordRow(entry: entry,
                                           isCurrent: abs(entry.lat - store.latitude) < 1e-7
-                                                      && abs(entry.lng - store.longitude) < 1e-7) {
+                                                      && abs(entry.lng - store.longitude) < 1e-7
+                                                      && store.power) {
                                     withAnimation(.easeInOut(duration: 0.2)) {
-                                        store.apply(lat: entry.lat, lng: entry.lng, name: entry.name)
+                                        store.toggleRecord(entry)
                                     }
                                 } onDelete: {
                                     withAnimation(.easeInOut(duration: 0.2)) {
@@ -38,7 +39,7 @@ struct RecordsView: View {
                     }
                 }
 
-                Text("最近保存的 30 条落点会留在这里，点「使用」直接回到该坐标。")
+                Text("点一条记录立刻定位过去；再点一次同一条就关掉。最近保存的 30 条会留在这里。")
                     .font(.system(size: 10.5))
                     .foregroundColor(Theme.textFaint)
                     .padding(.horizontal, 4)
@@ -111,6 +112,12 @@ struct RecordRow: View {
     let onDelete: () -> Void
 
     var body: some View {
+        content
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onUse)
+    }
+
+    private var content: some View {
         HStack(spacing: 12) {
             ZStack {
                 Circle()
@@ -123,7 +130,7 @@ struct RecordRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(entry.name.isEmpty ? "未命名地点" : entry.name)
+                    Text(entry.name.isEmpty ? entry.coordText : "备注：\(entry.name)")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(Theme.text)
                         .lineLimit(1)
@@ -136,7 +143,7 @@ struct RecordRow: View {
                             .background(Capsule().fill(Theme.accent.opacity(0.12)))
                     }
                 }
-                Text(entry.coordText)
+                Text(entry.lngLatText)
                     .font(.system(size: 10.5, design: .monospaced))
                     .foregroundColor(Theme.textFaint)
                 Text(entry.timeText)
@@ -146,15 +153,12 @@ struct RecordRow: View {
 
             Spacer(minLength: 6)
 
-            Button(action: onUse) {
-                Text("使用")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Theme.accent)
-                    .padding(.horizontal, 12)
-                    .frame(height: 30)
-                    .background(Capsule().fill(Theme.accent.opacity(0.10)))
-            }
-            .buttonStyle(.plain)
+            Text(isCurrent ? "已开启" : "定位")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundColor(isCurrent ? .white : Theme.accent)
+                .padding(.horizontal, 11)
+                .frame(height: 28)
+                .background(Capsule().fill(isCurrent ? Theme.accent : Theme.accent.opacity(0.10)))
 
             Button(action: onDelete) {
                 Image(systemName: "trash")
