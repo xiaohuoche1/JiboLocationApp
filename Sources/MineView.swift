@@ -105,9 +105,6 @@ struct MineView: View {
                     Text("开发者")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(Theme.text)
-                    Text("winaviation-tweaks")
-                        .font(.system(size: 10.5, design: .monospaced))
-                        .foregroundColor(Theme.textFaint)
                 }
                 Spacer()
                 Text("季伯腾")
