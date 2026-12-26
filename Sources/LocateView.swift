@@ -130,10 +130,7 @@ struct LocateView: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            RoundIconButton(icon: "airplane",
-                            size: 42,
-                            tint: store.power ? .white : Theme.textDim,
-                            background: store.power ? Theme.accent : .white) {
+            navButton("airplane", active: store.power) {
                 withAnimation(.easeInOut(duration: 0.18)) { store.power.toggle() }
                 store.syncLocationSimulation(force: true)
                 if store.power {
@@ -143,7 +140,7 @@ struct LocateView: View {
                 }
             }
 
-            RoundIconButton(icon: "info", size: 42, tint: Theme.textDim) { showInfo = true }
+            navButton("info", active: false) { showInfo = true }
 
             Spacer(minLength: 0)
 
@@ -167,6 +164,25 @@ struct LocateView: View {
         }
         .padding(.horizontal, 14)
         .padding(.top, 6)
+    }
+
+    /// 左上两个按钮：同一个绘制函数，圆和图标盒子都写死，尺寸必然一致
+    private func navButton(_ icon: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ZStack {
+                Circle().fill(.ultraThinMaterial)
+                Circle().fill(active ? Theme.accent : Color.white.opacity(0.74))
+                Image(systemName: icon)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(active ? .white : Theme.textDim)
+                    .frame(width: 20, height: 20)
+            }
+            .frame(width: 42, height: 42)
+            .overlay(Circle().strokeBorder(Theme.glassStroke, lineWidth: 1))
+            .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 0.7))
+            .shadow(color: Color(hex: 0x0B2A4A, alpha: 0.14), radius: 10, x: 0, y: 4)
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 中心落点

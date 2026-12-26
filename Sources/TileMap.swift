@@ -412,17 +412,17 @@ struct CompassBadge: View {
                     let major = i % 9 == 0
                     Capsule()
                         .fill(major ? Theme.text.opacity(0.34) : Theme.textFaint.opacity(0.28))
-                        .frame(width: major ? 1.6 : 1, height: major ? 6 : 3.2)
-                        .offset(y: -16)
+                        .frame(width: major ? 1.5 : 0.9, height: major ? 5 : 2.8)
+                        .offset(y: -17)
                         .rotationEffect(.degrees(Double(i) * 10))
                 }
 
                 ForEach(cardinals, id: \.angle) { item in
                     Text(item.name)
-                        .font(.system(size: item.angle == 0 ? 10 : 8, weight: item.angle == 0 ? .heavy : .semibold))
-                        .foregroundColor(item.angle == 0 ? Theme.accent : Theme.textDim.opacity(0.75))
+                        .font(.system(size: item.angle == 0 ? 10 : 8.5, weight: item.angle == 0 ? .heavy : .semibold))
+                        .foregroundColor(item.angle == 0 ? Theme.accent : Theme.textDim.opacity(0.85))
                         .rotationEffect(.degrees(-item.angle))
-                        .offset(y: -23)
+                        .offset(y: -23.5)
                         .rotationEffect(.degrees(item.angle))
                 }
             }
@@ -446,9 +446,9 @@ struct CompassBadge: View {
             Triangle()
                 .fill(Theme.accent)
                 .frame(width: 6, height: 5)
-                .offset(y: -26)
+                .offset(y: -26.5)
         }
-        .frame(width: 52, height: 52)
+        .frame(width: 54, height: 54)
         .shadow(color: Theme.cardShadow, radius: 12, x: 0, y: 5)
     }
 }
