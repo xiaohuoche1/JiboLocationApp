@@ -154,8 +154,9 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         addGestureRecognizer(doubleTap)
 
         let press = UILongPressGestureRecognizer(target: self, action: #selector(handlePress(_:)))
-        press.minimumPressDuration = 0.45
-        press.allowableMovement = 12
+        // 长按阈值放宽一些，慢慢拖动时不会误判成长按把地图钉回手指位置
+        press.minimumPressDuration = 0.85
+        press.allowableMovement = 8
         addGestureRecognizer(press)
     }
 
@@ -243,6 +244,8 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
     /// 拖动时只做图层位移，不重排瓦片，松手/位移够大时才重排，避免掉帧
     @objc private func handlePan(_ g: UIPanGestureRecognizer) {
         switch g.state {
+        case .began:
+            resetPreview()
         case .changed:
             let t = g.translation(in: self)
             let v = t.applying(tileHost.transform.inverted())

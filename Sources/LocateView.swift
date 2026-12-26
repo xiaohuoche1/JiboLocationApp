@@ -55,7 +55,7 @@ struct LocateView: View {
                          token += 1
                          // 长按即定位生效，不再让用户确认
                          if !store.power { store.power = true }
-                         store.apply(lat: c.latitude, lng: c.longitude, name: "")
+                         store.applyWithAddress(lat: c.latitude, lng: c.longitude)
                          store.showToast("已定位到长按位置")
                      },
                      onLoadState: { _ in })
@@ -201,54 +201,63 @@ struct LocateView: View {
     // MARK: - 中心落点
 
     private var marker: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 7) {
             ZStack {
+                // 呼吸光环
                 Circle()
-                    .fill(Theme.accent.opacity(0.16))
-                    .frame(width: 34, height: 34)
-                    .scaleEffect(pulse ? 2.1 : 1)
-                    .opacity(pulse ? 0 : 0.9)
+                    .fill(Theme.accent.opacity(0.15))
+                    .frame(width: 24, height: 24)
+                    .scaleEffect(pulse ? 2.0 : 1)
+                    .opacity(pulse ? 0 : 0.85)
+
+                // 朝向箭头：跟随模式指屏幕上方，正北模式指手机实际朝向
+                Triangle()
+                    .fill(Theme.accent)
+                    .frame(width: 9, height: 7)
+                    .offset(y: -17)
+                    .rotationEffect(.degrees(followHeading ? 0 : heading.degrees))
+                    .opacity(heading.degrees > 0 ? 1 : 0.35)
 
                 Circle()
                     .fill(Color.white)
-                    .frame(width: 34, height: 34)
-                    .shadow(color: Color(hex: 0x0B2A4A, alpha: 0.26), radius: 9, x: 0, y: 4)
+                    .frame(width: 24, height: 24)
+                    .shadow(color: Color(hex: 0x0B2A4A, alpha: 0.24), radius: 6, x: 0, y: 3)
 
                 Circle()
                     .fill(Theme.accentGradient)
-                    .frame(width: 21, height: 21)
+                    .frame(width: 15, height: 15)
 
                 Circle()
                     .fill(Color.white)
-                    .frame(width: 6, height: 6)
+                    .frame(width: 4.5, height: 4.5)
             }
-            .frame(width: 72, height: 72)
+            .frame(width: 56, height: 56)
 
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Text("纬")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundColor(Theme.accent)
                 Text(String(format: "%.6f", center.latitude))
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     .foregroundColor(Theme.text)
                 Text("经")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundColor(Theme.accent)
                 Text(String(format: "%.6f", center.longitude))
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     .foregroundColor(Theme.text)
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
             .background(
                 Capsule().fill(.ultraThinMaterial)
             )
             .overlay(Capsule().fill(Color.white.opacity(0.7)))
             .overlay(Capsule().stroke(Theme.stroke, lineWidth: 1))
             .clipShape(Capsule())
-            .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
+            .shadow(color: Theme.cardShadow, radius: 9, x: 0, y: 3)
         }
-        .offset(y: -14)
+        .offset(y: -10)
         .allowsHitTesting(false)
         .onAppear {
             withAnimation(.easeOut(duration: 2.0).repeatForever(autoreverses: false)) {

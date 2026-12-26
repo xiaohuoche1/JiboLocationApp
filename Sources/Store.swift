@@ -249,6 +249,39 @@ final class Store: ObservableObject {
         syncLocationSimulation(force: true)
     }
 
+    // MARK: - 长按取点：顺手把地址反解出来，记录里才不会全是同一个旧地址
+
+    private let geocoder = CLGeocoder()
+
+    func applyWithAddress(lat: Double, lng: Double) {
+        apply(lat: lat, lng: lng, name: "")
+        let target = chinaShift ? ChinaCoord.wgs(CLLocationCoordinate2D(latitude: lat, longitude: lng))
+                                : CLLocationCoordinate2D(latitude: lat, longitude: lng)
+        let location = CLLocation(latitude: target.latitude, longitude: target.longitude)
+        geocoder.cancelGeocode()
+        geocoder.reverseGeocodeLocation(location) { [weak self] marks, _ in
+            guard let self = self, let mark = marks?.first else { return }
+            var parts: [String] = []
+            if let name = mark.name, !name.isEmpty { parts.append(name) }
+            if let sub = mark.subLocality, !sub.isEmpty, !parts.contains(sub) { parts.append(sub) }
+            if let street = mark.thoroughfare, !street.isEmpty, !parts.contains(street) { parts.append(street) }
+            let address = parts.joined(separator: " ")
+            guard !address.isEmpty else { return }
+            DispatchQueue.main.async {
+                if let idx = self.records.firstIndex(where: {
+                    abs($0.lat - lat) < 1e-5 && abs($0.lng - lng) < 1e-5
+                }) {
+                    self.records[idx].name = address
+                    self.persistRecordsPublic()
+                }
+                // 只有地图还停在这份坐标上时才回填地点名
+                if abs(self.latitude - lat) < 1e-5 && abs(self.longitude - lng) < 1e-5 {
+                    self.placeName = address
+                }
+            }
+        }
+    }
+
     /// 点记录：不同坐标→切换过去；同一个坐标且已开启→关掉
     func toggleRecord(_ entry: RecordEntry) {
         let same = abs(entry.lat - latitude) < 1e-7 && abs(entry.lng - longitude) < 1e-7
@@ -263,6 +296,8 @@ final class Store: ObservableObject {
     }
 
     /// 自动存记录：同一坐标（1e-5 内）不重复堆叠，直接刷新到最前
+    func persistRecordsPublic() { persistRecords() }
+
     private func insertRecord(name: String, lat: Double, lng: Double) {
         if let idx = records.firstIndex(where: {
             abs($0.lat - lat) < 1e-5 && abs($0.lng - lng) < 1e-5
