@@ -13,13 +13,18 @@ jobs:
       - name: 拉代码
         uses: actions/checkout@v4
 
+      - name: 环境信息
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
       - name: 安装 XcodeGen
         run: brew install xcodegen
 
       - name: 生成 Xcode 工程
         run: xcodegen generate
 
-      - name: 编译（不签名）
+      - name: 编译（arm64 / iOS 15.0 起，不签名）
         run: |
           set -e
           xcodebuild \
@@ -28,25 +33,41 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             build
+
+      - name: ad-hoc 签名（TrollStore 直装用，带上平台权限）
+        run: |
+          APP="build/Build/Products/Release-iphoneos/JiboLocation.app"
+          test -d "$APP"
+          plutil -p "$APP/Info.plist" | grep -E "MinimumOSVersion|CFBundleIdentifier|CFBundleShortVersionString"
+          lipo -info "$APP/JiboLocation"
+          if /usr/bin/codesign -f -s - --entitlements Entitlements.plist --timestamp=none "$APP"; then
+            echo "== ad-hoc 签名完成 =="
+            /usr/bin/codesign -d --entitlements :- "$APP" | head -40 || true
+          else
+            echo "== ad-hoc 签名失败，保留未签名包，交给 TrollStore 自行签名 =="
+          fi
 
       - name: 打 ipa
         run: |
           set -e
           APP="build/Build/Products/Release-iphoneos/JiboLocation.app"
-          test -d "$APP"
           rm -rf out && mkdir -p out/Payload
           cp -R "$APP" out/Payload/
-          cd out && zip -qry ../JiboLocation-unsigned.ipa Payload
+          cd out && zip -qry ../JiboLocation-1.0.0.ipa Payload
           cd ..
-          ls -lh JiboLocation-unsigned.ipa
+          ls -lh JiboLocation-1.0.0.ipa
+          unzip -l JiboLocation-1.0.0.ipa | head -12
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
-          name: JiboLocation-unsigned
-          path: JiboLocation-unsigned.ipa
+          name: JiboLocation-ipa
+          path: JiboLocation-1.0.0.ipa
           if-no-files-found: error
