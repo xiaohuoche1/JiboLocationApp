@@ -76,7 +76,7 @@ struct LocateView: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.leading, 14)
-                .padding(.bottom, 226)
+                .padding(.bottom, 108)
             }
 
             // 右上角：收藏 + 对准落点
@@ -98,14 +98,9 @@ struct LocateView: View {
                     bottomButtons
                 }
                 .padding(.trailing, 14)
-                .padding(.bottom, 226)
+                .padding(.bottom, 108)
             }
 
-        }
-        .overlay(alignment: .bottom) {
-            bottomPanel
-                .padding(.horizontal, 12)
-                .padding(.bottom, 74)
         }
         .onAppear {
             heading.start()
@@ -312,59 +307,6 @@ struct LocateView: View {
     }
 
     // MARK: - 底部面板
-
-    private var bottomPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("落点坐标")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundColor(Theme.textFaint)
-                        .tracking(0.6)
-                    Text(String(format: "%.6f, %.6f", center.latitude, center.longitude))
-                        .font(.system(size: 17, weight: .semibold, design: .monospaced))
-                        .foregroundColor(Theme.text)
-                }
-                Spacer(minLength: 0)
-                Toggle("", isOn: $store.power)
-                    .labelsHidden()
-                    .tint(Theme.accent)
-            }
-
-            Button {
-                store.apply(lat: center.latitude, lng: center.longitude, name: store.placeName)
-            } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 14, weight: .bold))
-                    Text("保存并应用")
-                        .font(.system(size: 15, weight: .semibold))
-                }
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: 46)
-                .background(
-                    RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        .fill(Theme.accentGradient)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        .stroke(Color.white.opacity(0.24), lineWidth: 1)
-                )
-                .shadow(color: Theme.accent.opacity(0.32), radius: 12, x: 0, y: 6)
-            }
-            .buttonStyle(.plain)
-
-        }
-        .padding(16)
-        .background(Theme.floatingFill)
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(Theme.stroke, lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: Theme.cardShadow, radius: 20, x: 0, y: 10)
-    }
 
     // MARK: - 内部
 
