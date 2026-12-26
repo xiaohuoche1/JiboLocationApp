@@ -8,7 +8,7 @@ struct JiboLocationApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(store)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
         }
     }
 }

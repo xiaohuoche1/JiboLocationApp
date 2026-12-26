@@ -1,6 +1,6 @@
 import Foundation
 
-/// 配置落盘：写进越狱端可直读的偏好域 `local.jibo.location`，
+/// 配置落盘：写进注入端可直读的偏好域 `local.jibo.location`，
 /// 写完发一条 Darwin 通知，注入端收到后热重载，不用注销。
 enum PrefBridge {
     static let domain     = "local.jibo.location"
@@ -19,16 +19,16 @@ enum PrefBridge {
     struct Snapshot {
         var power: Bool = false
         var mode: Int = 0
-        var lat: String = "39.908722"
-        var lng: String = "116.397499"
+        var lat: Double = 39.908722
+        var lng: Double = 116.397499
         var place: String = "北京市 · 天安门"
         var apps: [String] = []
     }
 
     // MARK: - 写
 
-    static func setBool(_ value: Bool, key: String)   { store(value, key: key) }
-    static func setInt(_ value: Int, key: String)     { store(value, key: key) }
+    static func setBool(_ value: Bool, key: String)     { store(value, key: key) }
+    static func setInt(_ value: Int, key: String)       { store(value, key: key) }
     static func setDouble(_ value: Double, key: String) { store(value, key: key) }
     static func setString(_ value: String, key: String) { store(value, key: key) }
     static func setArray(_ value: [String], key: String) { store(value, key: key) }
@@ -37,7 +37,6 @@ enum PrefBridge {
         CFPreferencesSetAppValue(key as CFString, value as CFTypeRef, domain as CFString)
         CFPreferencesAppSynchronize(domain as CFString)
 
-        // 本机镜像：全局域写不进去（沙盒无权限）时，至少 App 自己还能记住
         UserDefaults.standard.set(value, forKey: key)
 
         let echo: AnyObject? = CFPreferencesCopyAppValue(key as CFString, domain as CFString)
@@ -77,12 +76,29 @@ enum PrefBridge {
 
     static func snapshot() -> Snapshot {
         var s = Snapshot()
-        if let v = read(Key.power) as? Bool   { s.power = v }
-        if let v = read(Key.mode) as? Int     { s.mode = v }
-        if let v = read(Key.lat) as? Double   { s.lat = String(format: "%.6f", v) }
-        if let v = read(Key.lng) as? Double   { s.lng = String(format: "%.6f", v) }
-        if let v = read(Key.place) as? String { s.place = v }
-        if let v = read(Key.apps) as? [String] { s.apps = v }
+        if let v = read(Key.power) as? Bool      { s.power = v }
+        if let v = read(Key.mode) as? Int        { s.mode = v }
+        if let v = read(Key.lat) as? Double      { s.lat = v }
+        if let v = read(Key.lng) as? Double      { s.lng = v }
+        if let v = read(Key.place) as? String    { s.place = v }
+        if let v = read(Key.apps) as? [String]   { s.apps = v }
         return s
+    }
+
+    // MARK: - 定位记录（只存本机）
+
+    private static let recordsKey = "JiboLocation.Records"
+
+    static func loadRecords() -> [RecordEntry] {
+        guard let data = UserDefaults.standard.data(forKey: recordsKey),
+              let list = try? JSONDecoder().decode([RecordEntry].self, from: data) else {
+            return []
+        }
+        return list
+    }
+
+    static func saveRecords(_ list: [RecordEntry]) {
+        guard let data = try? JSONEncoder().encode(list) else { return }
+        UserDefaults.standard.set(data, forKey: recordsKey)
     }
 }

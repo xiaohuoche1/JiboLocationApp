@@ -11,34 +11,38 @@ extension Color {
 }
 
 enum Theme {
-    static let bg           = Color(hex: 0x070A0F)
-    static let card         = Color(hex: 0x121821)
-    static let cardTop      = Color(hex: 0x18202B)
-    static let stroke       = Color.white.opacity(0.06)
-    static let strokeStrong = Color.white.opacity(0.14)
-    static let text         = Color(hex: 0xF3F6FA)
-    static let textDim      = Color(hex: 0x8C97A8)
-    static let textFaint    = Color(hex: 0x596374)
-    static let accent       = Color(hex: 0x2EE6A8)
-    static let accentAlt    = Color(hex: 0x34C4FF)
-    static let warn         = Color(hex: 0xFFB13D)
+    static let bg           = Color(hex: 0xF2F3F5)
+    static let card         = Color.white
+    static let field        = Color(hex: 0xF1F3F6)
+    static let stroke       = Color(hex: 0x101418, alpha: 0.07)
+    static let strokeStrong = Color(hex: 0x101418, alpha: 0.16)
+    static let text         = Color(hex: 0x11161D)
+    static let textDim      = Color(hex: 0x6B7480)
+    static let textFaint    = Color(hex: 0x9CA4AF)
+    static let accent       = Color(hex: 0x0A84FF)
+    static let accentAlt    = Color(hex: 0x54B8FF)
+    static let warn         = Color(hex: 0xF59E0B)
 
-    static let cardRadius: CGFloat = 22
+    static let cardRadius: CGFloat = 18
 
     static var accentGradient: LinearGradient {
         LinearGradient(colors: [accentAlt, accent],
                        startPoint: .topLeading,
                        endPoint: .bottomTrailing)
     }
+
+    static var cardShadow: Color { Color(hex: 0x0B2A4A, alpha: 0.10) }
 }
 
-/// 统一的深色玻璃卡片
+/// 白底圆角卡片（浅色玻璃质感）
 struct GlassCard<Content: View>: View {
     private let padding: CGFloat
+    private let radius: CGFloat
     private let content: Content
 
-    init(padding: CGFloat = 18, @ViewBuilder content: () -> Content) {
+    init(padding: CGFloat = 16, radius: CGFloat = Theme.cardRadius, @ViewBuilder content: () -> Content) {
         self.padding = padding
+        self.radius = radius
         self.content = content()
     }
 
@@ -47,14 +51,14 @@ struct GlassCard<Content: View>: View {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                    .fill(LinearGradient(colors: [Theme.cardTop, Theme.card],
-                                         startPoint: .top, endPoint: .bottom))
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(Theme.card)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .stroke(Theme.stroke, lineWidth: 1)
             )
+            .shadow(color: Theme.cardShadow, radius: 14, x: 0, y: 6)
     }
 }
 
@@ -63,12 +67,12 @@ struct SectionTitle: View {
     let icon: String
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 7) {
             Image(systemName: icon)
                 .font(.system(size: 12, weight: .bold))
                 .foregroundColor(Theme.accent)
             Text(text)
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(Theme.textDim)
             Spacer()
         }
@@ -80,38 +84,37 @@ struct StatusPill: View {
     let text: String
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             Circle()
                 .fill(active ? Theme.accent : Theme.textFaint)
                 .frame(width: 6, height: 6)
-                .shadow(color: active ? Theme.accent.opacity(0.8) : .clear, radius: 5)
             Text(text)
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(active ? Theme.accent : Theme.textDim)
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 7)
-        .background(
-            Capsule().fill(active ? Theme.accent.opacity(0.12) : Color.white.opacity(0.05))
-        )
-        .overlay(
-            Capsule().stroke(active ? Theme.accent.opacity(0.32) : Theme.stroke, lineWidth: 1)
-        )
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Capsule().fill(active ? Theme.accent.opacity(0.10) : Theme.field))
     }
 }
 
-struct Metric: View {
-    let title: String
-    let value: String
+struct RoundIconButton: View {
+    let icon: String
+    var size: CGFloat = 42
+    var tint: Color = Theme.text
+    var background: Color = .white
+    var action: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.system(size: 11))
-                .foregroundColor(Theme.textFaint)
-            Text(value)
-                .font(.system(size: 14.5, weight: .semibold, design: .rounded))
-                .foregroundColor(Theme.text)
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: size * 0.40, weight: .semibold))
+                .foregroundColor(tint)
+                .frame(width: size, height: size)
+                .background(Circle().fill(background))
+                .overlay(Circle().stroke(Theme.stroke, lineWidth: 1))
+                .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
         }
+        .buttonStyle(.plain)
     }
 }

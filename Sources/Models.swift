@@ -1,12 +1,16 @@
 import Foundation
 
-/// 一个可被单独控制定位的目标应用
-struct TargetApp: Identifiable, Hashable {
-    let id: String        // bundle id，注入端按它匹配进程
-    let name: String      // 显示名
-    let glyph: String     // 图标里的字（自绘，不使用第三方 logo）
-    let tint: UInt32      // 图标底色
-    let role: String      // 副标题
+/// 手机上一个真实安装的应用
+struct InstalledApp: Identifiable, Hashable {
+    let id: String          // bundle id
+    let name: String        // 显示名
+    let isSystem: Bool      // 是否系统应用
+    let iconPath: String?   // 图标 png 的绝对路径（读不到就 nil，界面用占位字）
+
+    var initial: String {
+        guard let c = name.first else { return "应" }
+        return String(c)
+    }
 }
 
 enum EffectMode: Int, CaseIterable {
@@ -28,29 +32,28 @@ enum EffectMode: Int, CaseIterable {
     }
 }
 
-enum AppCatalog {
-    /// bundle id 先按常见包名占位，装机后可在「应用选择」页核对，
-    /// 与实际不符时改这里一行即可（详见 README）。
-    static let all: [TargetApp] = [
-        TargetApp(id: "com.sankuai.meituan.delivery",
-                  name: "美团众包",
-                  glyph: "美",
-                  tint: 0xFFC53D,
-                  role: "众包 · 骑手端"),
-        TargetApp(id: "com.taobao.fleamarket.rider",
-                  name: "蜂鸟众包",
-                  glyph: "蜂",
-                  tint: 0x35B7FF,
-                  role: "众包 · 骑手端"),
-        TargetApp(id: "com.jd.jdsd",
-                  name: "京东秒送",
-                  glyph: "京",
-                  tint: 0xFF4D4F,
-                  role: "即时零售 · 骑手端"),
-        TargetApp(id: "com.dada.driver",
-                  name: "达达骑手",
-                  glyph: "达",
-                  tint: 0xFF8A3D,
-                  role: "众包 · 骑手端")
-    ]
+/// 定位记录
+struct RecordEntry: Codable, Identifiable {
+    var id: String = UUID().uuidString
+    var name: String
+    var lat: Double
+    var lng: Double
+    var ts: Date
+
+    var coordText: String {
+        String(format: "%.6f, %.6f", lat, lng)
+    }
+
+    var timeText: String {
+        let f = DateFormatter()
+        let cal = Calendar.current
+        if cal.isDateInToday(ts) {
+            f.dateFormat = "今天 HH:mm"
+        } else if cal.isDateInYesterday(ts) {
+            f.dateFormat = "昨天 HH:mm"
+        } else {
+            f.dateFormat = "MM-dd HH:mm"
+        }
+        return f.string(from: ts)
+    }
 }

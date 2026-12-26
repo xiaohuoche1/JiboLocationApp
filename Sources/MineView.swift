@@ -9,60 +9,63 @@ struct MineView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 15) {
+            VStack(alignment: .leading, spacing: 14) {
 
                 brandCard
                 developerCard
                 modeCard
 
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
-            .padding(.bottom, 112)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 96)
         }
+        .background(Theme.bg.ignoresSafeArea())
     }
 
     private var brandCard: some View {
-        GlassCard(padding: 20) {
-            HStack(spacing: 15) {
+        GlassCard(padding: 18) {
+            HStack(spacing: 14) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(Theme.accentGradient)
-                        .frame(width: 62, height: 62)
-                        .shadow(color: Theme.accent.opacity(0.35), radius: 14, y: 6)
+                        .frame(width: 58, height: 58)
+                        .shadow(color: Theme.accent.opacity(0.30), radius: 12, x: 0, y: 6)
                     Text("季")
-                        .font(.system(size: 30, weight: .heavy, design: .rounded))
-                        .foregroundColor(Theme.bg)
+                        .font(.system(size: 28, weight: .heavy))
+                        .foregroundColor(.white)
                 }
 
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("季伯定位")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .font(.system(size: 19, weight: .bold))
                         .foregroundColor(Theme.text)
                     Text("v\(version) · 定位控制台")
-                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(Theme.textDim)
                 }
 
                 Spacer()
+
+                StatusPill(active: store.active, text: store.activeText)
             }
         }
     }
 
     private var developerCard: some View {
         GlassCard(padding: 0) {
-            HStack(spacing: 13) {
+            HStack(spacing: 12) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(Color.white.opacity(0.06))
-                        .frame(width: 38, height: 38)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Theme.field)
+                        .frame(width: 36, height: 36)
                     Image(systemName: "person.crop.circle")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(Theme.accent)
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text("开发者")
-                        .font(.system(size: 14.5, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(Theme.text)
                     Text("winaviation-tweaks")
                         .font(.system(size: 10.5, design: .monospaced))
@@ -70,11 +73,11 @@ struct MineView: View {
                 }
                 Spacer()
                 Text("季伯腾")
-                    .font(.system(size: 14.5, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(Theme.textDim)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 15)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 14)
         }
     }
 
@@ -84,13 +87,13 @@ struct MineView: View {
                 HStack {
                     SectionTitle(text: "生效模式", icon: "arrow.left.arrow.right")
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 16)
-                .padding(.bottom, 12)
+                .padding(.horizontal, 14)
+                .padding(.top, 14)
+                .padding(.bottom, 10)
 
                 ForEach(EffectMode.allCases, id: \.self) { mode in
                     ModeRow(mode: mode, current: store.mode) {
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                        withAnimation(.easeInOut(duration: 0.18)) {
                             store.mode = mode
                         }
                     }
@@ -98,7 +101,7 @@ struct MineView: View {
                         Rectangle()
                             .fill(Theme.stroke)
                             .frame(height: 1)
-                            .padding(.leading, 56)
+                            .padding(.leading, 52)
                     }
                 }
 
@@ -109,9 +112,9 @@ struct MineView: View {
                     .foregroundColor(store.mode == .selected && store.enabledCount == 0
                                      ? Theme.warn : Theme.textFaint)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 10)
-                    .padding(.bottom, 16)
+                    .padding(.horizontal, 14)
+                    .padding(.top, 8)
+                    .padding(.bottom, 14)
             }
         }
     }
@@ -126,24 +129,24 @@ struct ModeRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 13) {
+            HStack(spacing: 12) {
                 ZStack {
                     Circle()
                         .stroke(selected ? Color.clear : Theme.strokeStrong, lineWidth: 1.4)
-                        .frame(width: 21, height: 21)
+                        .frame(width: 20, height: 20)
                     if selected {
                         Circle()
-                            .fill(Theme.accentGradient)
-                            .frame(width: 21, height: 21)
+                            .fill(Theme.accent)
+                            .frame(width: 20, height: 20)
                         Circle()
-                            .fill(Theme.bg)
-                            .frame(width: 8, height: 8)
+                            .fill(Color.white)
+                            .frame(width: 7, height: 7)
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(mode.title)
-                        .font(.system(size: 14.5, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(Theme.text)
                     Text(mode.detail)
                         .font(.system(size: 11))
@@ -153,8 +156,8 @@ struct ModeRow: View {
 
                 Spacer(minLength: 8)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

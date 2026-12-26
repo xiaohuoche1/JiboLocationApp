@@ -1,21 +1,23 @@
 import SwiftUI
 
 enum RootTab: Int, CaseIterable {
-    case locate, apps, mine
+    case locate, apps, records, mine
 
     var title: String {
         switch self {
-        case .locate: return "定位"
-        case .apps:   return "应用选择"
-        case .mine:   return "我的"
+        case .locate:  return "虚拟定位"
+        case .apps:    return "应用选择"
+        case .records: return "定位记录"
+        case .mine:    return "我的"
         }
     }
 
     var icon: String {
         switch self {
-        case .locate: return "location.north.fill"
-        case .apps:   return "square.grid.2x2.fill"
-        case .mine:   return "person.fill"
+        case .locate:  return "location.north.fill"
+        case .apps:    return "square.grid.2x2.fill"
+        case .records: return "doc.text.fill"
+        case .mine:    return "person.fill"
         }
     }
 }
@@ -27,46 +29,29 @@ struct RootView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             Theme.bg.ignoresSafeArea()
-            Backdrop().ignoresSafeArea()
 
             Group {
                 switch tab {
-                case .locate: LocationView()
-                case .apps:   AppListView()
-                case .mine:   MineView()
+                case .locate:  LocateView()
+                case .apps:    AppListView()
+                case .records: RecordsView()
+                case .mine:    MineView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             TabBar(selection: $tab)
-                .padding(.horizontal, 26)
-                .padding(.bottom, 8)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 6)
         }
         .overlay(alignment: .bottom) {
             if let text = store.toast {
                 ToastBanner(text: text)
-                    .padding(.bottom, 92)
+                    .padding(.bottom, 96)
                     .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: store.toast)
-    }
-}
-
-struct Backdrop: View {
-    var body: some View {
-        ZStack {
-            RadialGradient(colors: [Theme.accent.opacity(0.16), Color.clear],
-                           center: UnitPoint(x: 0.12, y: 0.0),
-                           startRadius: 4, endRadius: 420)
-            RadialGradient(colors: [Theme.accentAlt.opacity(0.13), Color.clear],
-                           center: UnitPoint(x: 1.0, y: 0.26),
-                           startRadius: 4, endRadius: 400)
-            RadialGradient(colors: [Theme.accent.opacity(0.07), Color.clear],
-                           center: UnitPoint(x: 0.5, y: 1.02),
-                           startRadius: 4, endRadius: 360)
-        }
-        .blur(radius: 18)
+        .animation(.easeInOut(duration: 0.18), value: store.toast)
     }
 }
 
@@ -82,40 +67,36 @@ struct TabBar: View {
         .padding(5)
         .background(
             Capsule(style: .continuous)
-                .fill(Theme.cardTop.opacity(0.94))
+                .fill(Color.white)
         )
         .overlay(
             Capsule(style: .continuous)
                 .stroke(Theme.stroke, lineWidth: 1)
         )
-        .shadow(color: Color.black.opacity(0.55), radius: 22, x: 0, y: 10)
+        .shadow(color: Theme.cardShadow, radius: 18, x: 0, y: 8)
     }
 
     private func itemView(_ item: RootTab) -> some View {
         let on = selection == item
         return Button {
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
                 selection = item
             }
         } label: {
-            HStack(spacing: 6) {
+            VStack(spacing: 3) {
                 Image(systemName: item.icon)
-                    .font(.system(size: 15, weight: .bold))
-                if on {
-                    Text(item.title)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .fixedSize()
-                }
+                    .font(.system(size: 17, weight: .semibold))
+                Text(item.title)
+                    .font(.system(size: 10, weight: .medium))
+                    .fixedSize()
             }
-            .foregroundColor(on ? Theme.bg : Theme.textDim)
-            .padding(.horizontal, on ? 15 : 14)
-            .frame(height: 42)
+            .foregroundColor(on ? Theme.accent : Theme.textDim)
+            .frame(maxWidth: .infinity)
+            .frame(height: 46)
             .background(
                 Capsule(style: .continuous)
-                    .fill(on ? AnyShapeStyle(Theme.accentGradient)
-                              : AnyShapeStyle(Color.clear))
+                    .fill(on ? Theme.accent.opacity(0.10) : Color.clear)
             )
-            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -128,11 +109,10 @@ struct ToastBanner: View {
     var body: some View {
         Text(text)
             .font(.system(size: 13, weight: .medium))
-            .foregroundColor(Theme.text)
+            .foregroundColor(.white)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(Capsule().fill(Theme.cardTop))
-            .overlay(Capsule().stroke(Theme.strokeStrong, lineWidth: 1))
-            .shadow(color: Color.black.opacity(0.4), radius: 14, y: 6)
+            .background(Capsule().fill(Color(hex: 0x11161D, alpha: 0.88)))
+            .shadow(color: Color.black.opacity(0.18), radius: 12, y: 6)
     }
 }
