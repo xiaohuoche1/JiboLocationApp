@@ -12,7 +12,6 @@ struct PlaceHit: Identifiable {
 
 /// 边走边搜：用 MKLocalSearchCompleter 拿系统地图的联想（苹果地图同一份数据）
 final class SearchModel: NSObject, ObservableObject, MKLocalSearchCompleterDelegate {
-    @Published var query = ""
     @Published var results: [PlaceHit] = []
     @Published var loading = false
     @Published var message: String?
@@ -34,8 +33,8 @@ final class SearchModel: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
             span: MKCoordinateSpan(latitudeDelta: 8, longitudeDelta: 8))
     }
 
+    /// 只把输入内容推给联想器，绝不回写输入框，避免拼音首字母被顶掉
     func typed(_ text: String) {
-        query = text
         debounce?.cancel()
 
         let trimmed = text.trimmingCharacters(in: .whitespaces)
@@ -100,6 +99,7 @@ struct AddressSearchView: View {
 
     @Environment(\.presentationMode) private var presentation
     @StateObject private var model = SearchModel()
+    @State private var text = ""
 
     var body: some View {
         NavigationView {
@@ -154,18 +154,19 @@ struct AddressSearchView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(Theme.textFaint)
 
-            TextField("搜地名或地址", text: Binding(
-                get: { model.query },
-                set: { model.typed($0) }
-            ))
-            .font(.system(size: 13.5))
-            .foregroundColor(Theme.text)
-            .submitLabel(.search)
-            .textInputAutocapitalization(.never)
-            .disableAutocorrection(true)
+            TextField("搜地名或地址", text: $text)
+                .font(.system(size: 13.5))
+                .foregroundColor(Theme.text)
+                .submitLabel(.search)
+                .textInputAutocapitalization(.never)
+                .disableAutocorrection(true)
+                .onChange(of: text) { value in
+                    model.typed(value)
+                }
 
-            if !model.query.isEmpty {
+            if !text.isEmpty {
                 Button {
+                    text = ""
                     model.typed("")
                 } label: {
                     Image(systemName: "xmark.circle.fill")
