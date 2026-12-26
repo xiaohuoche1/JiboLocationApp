@@ -229,10 +229,28 @@ final class Store: ObservableObject {
         }
     }
 
+    /// 自动存记录：同一坐标（1e-5 内）不重复堆叠，直接刷新到最前
     private func insertRecord(name: String, lat: Double, lng: Double) {
+        if let idx = records.firstIndex(where: {
+            abs($0.lat - lat) < 1e-5 && abs($0.lng - lng) < 1e-5
+        }) {
+            var hit = records[idx]
+            records.remove(at: idx)
+            hit.ts = Date()
+            if !name.isEmpty { hit.name = name }
+            records.insert(hit, at: 0)
+            persistRecords()
+            return
+        }
+
         let entry = RecordEntry(name: name, lat: lat, lng: lng, ts: Date())
         records.insert(entry, at: 0)
         if records.count > 30 { records.removeLast(records.count - 30) }
+        persistRecords()
+    }
+
+    private func persistRecords() {
+        PrefBridge.saveRecords(records)
     }
 
     func deleteRecord(_ entry: RecordEntry) {
