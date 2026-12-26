@@ -217,6 +217,18 @@ final class Store: ObservableObject {
         records.contains { abs($0.lat - lat) < 1e-6 && abs($0.lng - lng) < 1e-6 }
     }
 
+    /// 点记录：不同坐标→切换过去；同一个坐标且已开启→关掉
+    func toggleRecord(_ entry: RecordEntry) {
+        let same = abs(entry.lat - latitude) < 1e-7 && abs(entry.lng - longitude) < 1e-7
+        if same && power {
+            power = false
+            syncLocationSimulation(force: true)
+            showToast("已关闭定位")
+        } else {
+            apply(lat: entry.lat, lng: entry.lng, name: entry.name)
+        }
+    }
+
     private func insertRecord(name: String, lat: Double, lng: Double) {
         let entry = RecordEntry(name: name, lat: lat, lng: lng, ts: Date())
         records.insert(entry, at: 0)
