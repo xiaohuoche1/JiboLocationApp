@@ -9,8 +9,6 @@ struct LocateView: View {
     @State private var center = CLLocationCoordinate2D(latitude: 39.908722, longitude: 116.397499)
     @State private var token = 0
     @State private var loaded = false
-    /// 苹果地图在巨魔/无沙箱环境偶尔渲染空白，检测到就回退
-    @State private var appleFailed = false
     @State private var showInfo = false
     @State private var showSearch = false
     /// 用户自己动过地图（长按 / 缩放 / 双击），之后不让自动定位把视野拽走
@@ -45,7 +43,7 @@ struct LocateView: View {
     var body: some View {
         ZStack {
             Group {
-                if store.mapTiles || appleFailed {
+                if store.mapTiles {
                     AMapView(focus: center,
                              focusToken: token,
                              zoomDelta: zoomDelta,
@@ -90,11 +88,7 @@ struct LocateView: View {
                                  onDoubleTap: {
                                      userMoved = true
                                  },
-                                 onRenderFailed: {
-                                     guard !appleFailed else { return }
-                                     appleFailed = true
-                                     store.showToast("当前环境取不到苹果地图底图，已切高德瓦片")
-                                 })
+                                 onRenderFailed: {})
                 }
             }
                 .ignoresSafeArea()
