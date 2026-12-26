@@ -23,6 +23,17 @@ struct LocateView: View {
     @State private var fitMeters: CGFloat = 50
     /// 双击地图：跟随手机朝向旋转
     @State private var followHeading = false
+    /// 定位点相对屏幕中心的偏移（由地图视图实时换算，拖动/缩放时钉在地理位置上）
+    @State private var markerOffset: CGSize = .zero
+    /// 定位点自己的经纬度，长按时从旧点平移到新点
+    @State private var markerCoord: CLLocationCoordinate2D?
+    @State private var markerTask: Task<Void, Never>?
+
+    /// 接管时定位点钉在设定的坐标上；没接管时它就是地图中心
+    private var markerPoint: CLLocationCoordinate2D {
+        if store.power, let c = markerCoord { return c }
+        return center
+    }
 
     private var coordText: String {
         String(format: "%.6f, %.6f", center.latitude, center.longitude)
@@ -59,13 +70,14 @@ struct LocateView: View {
                              },
                              onLongPress: { c in
                                  userMoved = true
-                                 center = c
-                                 token += 1
+                                 moveMarker(to: c, animated: true)
                                  if !store.power { store.power = true }
                                  store.applyWithAddress(lat: c.latitude, lng: c.longitude)
                                  store.showToast("已定位到长按位置")
                              },
-                             onLoadState: { _ in })
+                             onLoadState: { _ in },
+                             marker: markerPoint,
+                             onMarkerOffset: { p in pushMarker(p) })
                 } else {
                     AppleMapView(focus: center,
                                  focusToken: token,
@@ -79,8 +91,7 @@ struct LocateView: View {
                                  },
                                  onLongPress: { c in
                                      userMoved = true
-                                     center = c
-                                     token += 1
+                                     moveMarker(to: c, animated: true)
                                      if !store.power { store.power = true }
                                      store.applyWithAddress(lat: c.latitude, lng: c.longitude)
                                      store.showToast("已定位到长按位置")
@@ -88,6 +99,8 @@ struct LocateView: View {
                                  onDoubleTap: {
                                      userMoved = true
                                  },
+                                 onMarkerOffset: { p in pushMarker(p) },
+                                 marker: markerPoint,
                                  onRenderFailed: {})
                 }
             }
@@ -136,6 +149,7 @@ struct LocateView: View {
             guard !loaded else { return }
             loaded = true
             // 打开就贴当前定位，先给个大范围占位，取到真位置再收近
+            markerCoord = CLLocationCoordinate2D(latitude: store.latitude, longitude: store.longitude)
             focus(on: CLLocationCoordinate2D(latitude: store.latitude, longitude: store.longitude),
                   animated: false)
             store.suspendSimulationForRealFix()
@@ -147,8 +161,9 @@ struct LocateView: View {
         .onDisappear { heading.stop() }
         .onChange(of: store.coordText) { _ in
             let target = CLLocationCoordinate2D(latitude: store.latitude, longitude: store.longitude)
-            guard abs(target.latitude - center.latitude) > 1e-6
-                    || abs(target.longitude - center.longitude) > 1e-6 else { return }
+            moveMarker(to: target, animated: true)
+            guard abs(target.latitude - center.latitude) > 1e-9
+                    || abs(target.longitude - center.longitude) > 1e-9 else { return }
             focus(on: target, animated: true)
         }
         .onChange(of: locator.coordinate?.latitude ?? 0) { value in
@@ -275,13 +290,13 @@ struct LocateView: View {
                 Text("纬")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundColor(Theme.accent)
-                Text(String(format: "%.6f", center.latitude))
+                Text(String(format: "%.6f", markerPoint.latitude))
                     .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     .foregroundColor(Theme.text)
                 Text("经")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundColor(Theme.accent)
-                Text(String(format: "%.6f", center.longitude))
+                Text(String(format: "%.6f", markerPoint.longitude))
                     .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     .foregroundColor(Theme.text)
             }
@@ -295,7 +310,7 @@ struct LocateView: View {
             .clipShape(Capsule())
             .shadow(color: Theme.cardShadow, radius: 9, x: 0, y: 3)
         }
-        .offset(y: -10)
+        .offset(x: markerOffset.width, y: markerOffset.height - 10)
         .allowsHitTesting(false)
     }
 
@@ -398,5 +413,42 @@ struct LocateView: View {
     private func focus(on coordinate: CLLocationCoordinate2D, animated: Bool) {
         center = coordinate
         token += 1
+    }
+
+    /// 地图回调上来的偏移：小抖动直接忽略，异步写状态避免在视图更新中改 @State
+    private func pushMarker(_ p: CGPoint) {
+        let size = CGSize(width: p.x, height: p.y)
+        if abs(size.width - markerOffset.width) < 0.5 && abs(size.height - markerOffset.height) < 0.5 {
+            return
+        }
+        DispatchQueue.main.async {
+            markerOffset = size
+        }
+    }
+
+    /// 定位点从旧坐标滑到新坐标（约 0.5 秒），地图同时在平移，看上去就是「直接挪过去」
+    private func moveMarker(to c: CLLocationCoordinate2D, animated: Bool) {
+        markerTask?.cancel()
+        guard animated, let from = markerCoord else {
+            markerCoord = c
+            return
+        }
+        if abs(c.latitude - from.latitude) < 1e-9 && abs(c.longitude - from.longitude) < 1e-9 {
+            markerCoord = c
+            return
+        }
+        markerTask = Task { @MainActor in
+            let steps = 26
+            for i in 1...steps {
+                if Task.isCancelled { return }
+                try? await Task.sleep(nanoseconds: 20_000_000)
+                if Task.isCancelled { return }
+                let t = Double(i) / Double(steps)
+                let e = 1 - pow(1 - t, 3)
+                markerCoord = CLLocationCoordinate2D(
+                    latitude: from.latitude + (c.latitude - from.latitude) * e,
+                    longitude: from.longitude + (c.longitude - from.longitude) * e)
+            }
+        }
     }
 }

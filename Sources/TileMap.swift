@@ -105,6 +105,13 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
     private var headingDegrees: Double = 0
     private var layoutHeading: Double = -999
     private var followHeading = false
+
+    /// 定位点（地理坐标，独立于地图中心）：拖动/缩放时它跟着地理位置走
+    var markerCoordinate: CLLocationCoordinate2D? {
+        didSet { updateMarkerOffset() }
+    }
+    var onMarkerOffset: ((CGPoint) -> Void)?
+    private var markerBase: CGPoint = .zero
     var onDoubleTap: (() -> Void)?
 
     private var tileViews: [String: UIImageView] = [:]
@@ -197,9 +204,11 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         centerWorld = Self.worldPoint(c)
         setNeedsLayout()
         if animated {
-            UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut]) {
+            UIView.animate(withDuration: 0.5, delay: 0, options: [.curveEaseInOut]) {
                 self.layoutIfNeeded()
             }
+        } else {
+            layoutIfNeeded()
         }
     }
 
@@ -253,6 +262,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
             CATransaction.setDisableActions(true)
             tileHost.layer.sublayerTransform = CATransform3DMakeTranslation(v.x, v.y, 0)
             CATransaction.commit()
+            onMarkerOffset?(CGPoint(x: markerBase.x + t.x, y: markerBase.y + t.y))
             if hypot(t.x, t.y) > 150 {
                 applyPan(t)
                 g.setTranslation(.zero, in: self)
@@ -308,6 +318,12 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
             CATransaction.setDisableActions(true)
             tileHost.layer.sublayerTransform = t
             CATransaction.commit()
+            let mid = CGPoint(x: bounds.midX, y: bounds.midY)
+            let anchorSelf = tileHost.convert(pinchAnchor, to: self)
+            let absPt = CGPoint(x: mid.x + markerBase.x, y: mid.y + markerBase.y)
+            let scaled = CGPoint(x: anchorSelf.x + (absPt.x - anchorSelf.x) * s,
+                                 y: anchorSelf.y + (absPt.y - anchorSelf.y) * s)
+            onMarkerOffset?(CGPoint(x: scaled.x - mid.x, y: scaled.y - mid.y))
         case .ended, .cancelled, .failed:
             commitPinch(anchor: pinchAnchor,
                         newScale: min(maxScale, max(minScale, pinchBaseScale * g.scale)))
@@ -356,8 +372,6 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         let world = CGPoint(x: centerWorld.x + (p.x - hostMid.x) / scale,
                             y: centerWorld.y + (p.y - hostMid.y) / scale)
         let coordinate = Self.coordinate(world)
-        centerWorld = world
-        setNeedsLayout()
         onLongPress?(coordinate)
     }
 
@@ -430,6 +444,30 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         }
 
         applyHostTransform()
+        updateMarkerOffset()
+    }
+
+    /// 把定位点换算成离屏幕中心的偏移（含跟随朝向时的旋转）
+    private func updateMarkerOffset() {
+        guard bounds.width > 1 else { return }
+        guard let m = markerCoordinate else {
+            markerBase = .zero
+            onMarkerOffset?(.zero)
+            return
+        }
+        let wp = Self.worldPoint(m)
+        var dx = wp.x - centerWorld.x
+        let world = CGFloat(kWorldSize)
+        if abs(dx) > world / 2 { dx -= dx > 0 ? world : -world }
+        let dy = wp.y - centerWorld.y
+        var p = CGPoint(x: dx * scale, y: dy * scale)
+        if followHeading {
+            let a = -headingDegrees * Double.pi / 180
+            let cs = CGFloat(cos(a)), sn = CGFloat(sin(a))
+            p = CGPoint(x: p.x * cs - p.y * sn, y: p.x * sn + p.y * cs)
+        }
+        markerBase = p
+        onMarkerOffset?(p)
     }
 
     /// 当前朝向下，容器要放大多少倍才能盖住屏幕
@@ -508,6 +546,8 @@ struct AMapView: UIViewRepresentable {
     var onCenterChange: (CLLocationCoordinate2D) -> Void
     var onLongPress: (CLLocationCoordinate2D) -> Void
     var onLoadState: (Bool) -> Void
+    var marker: CLLocationCoordinate2D
+    var onMarkerOffset: (CGPoint) -> Void
 
     final class Coordinator {
         var token = -1
@@ -527,6 +567,8 @@ struct AMapView: UIViewRepresentable {
         view.onLongPress = onLongPress
         view.onLoadState = onLoadState
         view.onDoubleTap = onDoubleTap
+        view.onMarkerOffset = onMarkerOffset
+        view.markerCoordinate = marker
         return view
     }
 
@@ -535,6 +577,8 @@ struct AMapView: UIViewRepresentable {
             context.coordinator.token = focusToken
             uiView.setCenter(focus, animated: true)
         }
+        uiView.onMarkerOffset = onMarkerOffset
+        uiView.markerCoordinate = marker
         uiView.setHeading(headingDegrees, follow: followHeading)
         if context.coordinator.fit != fitToken {
             context.coordinator.fit = fitToken

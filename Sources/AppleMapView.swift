@@ -14,6 +14,8 @@ struct AppleMapView: UIViewRepresentable {
     var onCenterChange: (CLLocationCoordinate2D) -> Void
     var onLongPress: (CLLocationCoordinate2D) -> Void
     var onDoubleTap: () -> Void
+    var onMarkerOffset: (CGPoint) -> Void
+    var marker: CLLocationCoordinate2D
     /// 4 秒内一张瓦片都没渲染出来 → 通知上层回退
     var onRenderFailed: () -> Void
 
@@ -25,12 +27,29 @@ struct AppleMapView: UIViewRepresentable {
         var rendered = false
         var onCenterChange: ((CLLocationCoordinate2D) -> Void)?
         var onDoubleTap: (() -> Void)?
+        var onLongPress: ((CLLocationCoordinate2D) -> Void)?
+        var onMarkerOffset: ((CGPoint) -> Void)?
+        var marker: CLLocationCoordinate2D?
         var onRenderFailed: (() -> Void)?
         weak var map: MKMapView?
 
+        func updateMarkerOffset() {
+            guard let map = map, let m = marker else {
+                onMarkerOffset?(.zero)
+                return
+            }
+            let p = map.convert(m, toPointTo: map)
+            onMarkerOffset?(CGPoint(x: p.x - map.bounds.midX, y: p.y - map.bounds.midY))
+        }
+
         func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+            updateMarkerOffset()
             guard !suppress else { return }
             onCenterChange?(mapView.centerCoordinate)
+        }
+
+        func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) {
+            updateMarkerOffset()
         }
 
         func mapViewDidFinishLoadingMap(_ mapView: MKMapView) {
@@ -97,8 +116,8 @@ struct AppleMapView: UIViewRepresentable {
             guard g.state == .began, let map = map else { return }
             let p = g.location(in: map)
             let coordinate = map.convert(p, toCoordinateFrom: map)
-            setCenter(coordinate, animated: true)
-            onCenterChange?(coordinate)
+            // 不在这里强行挪地图：上层会带着定位点一起平滑平移过去
+            onLongPress?(coordinate)
         }
 
         @objc func handleDoubleTap(_ g: UITapGestureRecognizer) {
@@ -123,6 +142,9 @@ struct AppleMapView: UIViewRepresentable {
         let c = Coord()
         c.onCenterChange = onCenterChange
         c.onDoubleTap = onDoubleTap
+        c.onLongPress = onLongPress
+        c.onMarkerOffset = onMarkerOffset
+        c.marker = marker
         c.onRenderFailed = onRenderFailed
         return c
     }
@@ -176,6 +198,9 @@ struct AppleMapView: UIViewRepresentable {
             context.coordinator.zoom(by: pow(1.8, Double(step)))
         }
 
+        context.coordinator.marker = marker
+        context.coordinator.onMarkerOffset = onMarkerOffset
         context.coordinator.applyHeading(headingDegrees, follow: followHeading)
+        context.coordinator.updateMarkerOffset()
     }
 }
