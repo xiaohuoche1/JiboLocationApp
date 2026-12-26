@@ -225,6 +225,7 @@ final class Store: ObservableObject {
             syncLocationSimulation(force: true)
             showToast("已关闭定位")
         } else {
+            if !power { power = true }     // 点一下就开启，不用再按保存
             apply(lat: entry.lat, lng: entry.lng, name: entry.name)
         }
     }
