@@ -11,6 +11,7 @@ struct LocateView: View {
     @State private var loaded = false
     @State private var showInfo = false
     @State private var showSearch = false
+    @State private var pulse = false
 
     private var coordText: String {
         String(format: "%.6f, %.6f", center.latitude, center.longitude)
@@ -46,6 +47,14 @@ struct LocateView: View {
                          })
                 .ignoresSafeArea()
 
+            VStack(spacing: 0) {
+                Rectangle().fill(Theme.topScrim).frame(height: 150)
+                Spacer(minLength: 0)
+                Rectangle().fill(Theme.bottomScrim).frame(height: 210)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+
             marker
 
             VStack(spacing: 0) {
@@ -72,7 +81,7 @@ struct LocateView: View {
                     bottomButtons
                 }
                 .padding(.trailing, 14)
-                .padding(.bottom, 214)
+                .padding(.bottom, 252)
             }
 
         }
@@ -159,26 +168,60 @@ struct LocateView: View {
     // MARK: - 中心落点
 
     private var marker: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 8) {
             ZStack {
-                Circle().fill(Color.white)
-                    .frame(width: 32, height: 32)
-                    .shadow(color: Color.black.opacity(0.22), radius: 8, x: 0, y: 3)
-                Circle().fill(Theme.accent).frame(width: 19, height: 19)
-                Circle().fill(Color.white.opacity(0.95)).frame(width: 6, height: 6)
-            }
+                Circle()
+                    .fill(Theme.accent.opacity(0.16))
+                    .frame(width: 34, height: 34)
+                    .scaleEffect(pulse ? 2.1 : 1)
+                    .opacity(pulse ? 0 : 0.9)
 
-            Text(coordText)
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .foregroundColor(Theme.text)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(Color.white.opacity(0.96)))
-                .overlay(Capsule().stroke(Theme.stroke, lineWidth: 1))
-                .shadow(color: Theme.cardShadow, radius: 8, x: 0, y: 3)
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: 34, height: 34)
+                    .shadow(color: Color(hex: 0x0B2A4A, alpha: 0.26), radius: 9, x: 0, y: 4)
+
+                Circle()
+                    .fill(Theme.accentGradient)
+                    .frame(width: 21, height: 21)
+
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: 6, height: 6)
+            }
+            .frame(width: 72, height: 72)
+
+            HStack(spacing: 6) {
+                Text("纬")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundColor(Theme.accent)
+                Text(String(format: "%.6f", center.latitude))
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundColor(Theme.text)
+                Text("经")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundColor(Theme.accent)
+                Text(String(format: "%.6f", center.longitude))
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundColor(Theme.text)
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
+            .background(
+                Capsule().fill(.ultraThinMaterial)
+            )
+            .overlay(Capsule().fill(Color.white.opacity(0.7)))
+            .overlay(Capsule().stroke(Theme.stroke, lineWidth: 1))
+            .clipShape(Capsule())
+            .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
         }
-        .offset(y: -16)
+        .offset(y: -14)
         .allowsHitTesting(false)
+        .onAppear {
+            withAnimation(.easeOut(duration: 2.0).repeatForever(autoreverses: false)) {
+                pulse = true
+            }
+        }
     }
 
     // MARK: - 右侧按钮
@@ -213,39 +256,60 @@ struct LocateView: View {
     // MARK: - 底部面板
 
     private var bottomPanel: some View {
-        GlassCard(padding: 14, radius: 22) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("落点坐标")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(Theme.textFaint)
-                        Text(coordText)
-                            .font(.system(size: 16, weight: .semibold, design: .monospaced))
-                            .foregroundColor(Theme.text)
-                    }
-                    Spacer()
-                    Toggle("", isOn: $store.power)
-                        .labelsHidden()
-                        .tint(Theme.accent)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("落点坐标")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundColor(Theme.textFaint)
+                        .tracking(0.6)
+                    Text(String(format: "%.6f, %.6f", center.latitude, center.longitude))
+                        .font(.system(size: 17, weight: .semibold, design: .monospaced))
+                        .foregroundColor(Theme.text)
                 }
+                Spacer(minLength: 0)
+                Toggle("", isOn: $store.power)
+                    .labelsHidden()
+                    .tint(Theme.accent)
+            }
 
-                Button {
-                    store.apply(lat: center.latitude, lng: center.longitude, name: store.placeName)
-                } label: {
+            Button {
+                store.apply(lat: center.latitude, lng: center.longitude, name: store.placeName)
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 14, weight: .bold))
                     Text("保存并应用")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                        .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(Theme.accentGradient)
-                        )
                 }
-                .buttonStyle(.plain)
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 46)
+                .background(
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        .fill(Theme.accentGradient)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        .stroke(Color.white.opacity(0.24), lineWidth: 1)
+                )
+                .shadow(color: Theme.accent.opacity(0.32), radius: 12, x: 0, y: 6)
             }
+            .buttonStyle(.plain)
+
+            Text("拖动地图或长按地图选点，坐标会跟着变")
+                .font(.system(size: 10))
+                .foregroundColor(Theme.textFaint)
+                .frame(maxWidth: .infinity, alignment: .center)
         }
+        .padding(16)
+        .background(Theme.floatingFill)
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Theme.stroke, lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: Theme.cardShadow, radius: 20, x: 0, y: 10)
     }
 
     // MARK: - 内部

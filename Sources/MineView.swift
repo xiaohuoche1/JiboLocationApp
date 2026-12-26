@@ -28,32 +28,56 @@ struct MineView: View {
     }
 
     private var brandCard: some View {
-        GlassCard(padding: 18) {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Theme.accentGradient)
+
+            Circle()
+                .fill(Color.white.opacity(0.13))
+                .frame(width: 148, height: 148)
+                .offset(x: 232, y: -58)
+            Circle()
+                .fill(Color.white.opacity(0.09))
+                .frame(width: 96, height: 96)
+                .offset(x: 186, y: 52)
+
             HStack(spacing: 14) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Theme.accentGradient)
+                        .fill(Color.white.opacity(0.22))
                         .frame(width: 58, height: 58)
-                        .shadow(color: Theme.accent.opacity(0.30), radius: 12, x: 0, y: 6)
                     Text("季")
                         .font(.system(size: 28, weight: .heavy))
                         .foregroundColor(.white)
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 5) {
                     Text("季伯定位")
-                        .font(.system(size: 19, weight: .bold))
-                        .foregroundColor(Theme.text)
-                    Text("v\(version) · 定位控制台")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundColor(.white)
+                    Text("v\(version) · winaviation-tweaks")
                         .font(.system(size: 11.5, weight: .medium))
-                        .foregroundColor(Theme.textDim)
+                        .foregroundColor(.white.opacity(0.82))
                 }
 
-                Spacer()
+                Spacer(minLength: 0)
 
-                StatusPill(active: store.active, text: store.activeText)
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 6, height: 6)
+                    Text(store.simActive ? "接管中" : (store.active ? "待生效" : "未开启"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.white)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color.white.opacity(0.22)))
             }
+            .padding(18)
         }
+        .frame(height: 96)
+        .shadow(color: Theme.accent.opacity(0.30), radius: 18, x: 0, y: 9)
     }
 
     private var developerCard: some View {

@@ -32,6 +32,25 @@ enum Theme {
     }
 
     static var cardShadow: Color { Color(hex: 0x0B2A4A, alpha: 0.10) }
+
+    /// 地图上下渐隐遮罩，让浮层压住底图更清楚
+    static var topScrim: LinearGradient {
+        LinearGradient(colors: [Color.white.opacity(0.92), Color.white.opacity(0.0)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+
+    static var bottomScrim: LinearGradient {
+        LinearGradient(colors: [Color.white.opacity(0.0), Color.white.opacity(0.86)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+
+    /// 浮层材质底：磨砂 + 白
+    static var floatingFill: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.ultraThinMaterial)
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white.opacity(0.66))
+        }
+    }
 }
 
 /// 白底圆角卡片（浅色玻璃质感）

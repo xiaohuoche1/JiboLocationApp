@@ -66,14 +66,20 @@ struct TabBar: View {
         }
         .padding(5)
         .background(
+            ZStack {
+                Capsule(style: .continuous).fill(.ultraThinMaterial)
+                Capsule(style: .continuous).fill(Color.white.opacity(0.72))
+            }
+        )
+        .overlay(
             Capsule(style: .continuous)
-                .fill(Color.white)
+                .stroke(Color.white.opacity(0.9), lineWidth: 1)
         )
         .overlay(
             Capsule(style: .continuous)
                 .stroke(Theme.stroke, lineWidth: 1)
         )
-        .shadow(color: Theme.cardShadow, radius: 18, x: 0, y: 8)
+        .shadow(color: Color(hex: 0x0B2A4A, alpha: 0.16), radius: 22, x: 0, y: 10)
     }
 
     private func itemView(_ item: RootTab) -> some View {
@@ -85,12 +91,13 @@ struct TabBar: View {
         } label: {
             VStack(spacing: 3) {
                 Image(systemName: item.icon)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: on ? 18 : 16.5, weight: .semibold))
+                    .scaleEffect(on ? 1.04 : 1)
                 Text(item.title)
                     .font(.system(size: 10, weight: .medium))
                     .fixedSize()
             }
-            .foregroundColor(on ? Theme.accent : Theme.textDim)
+            .foregroundColor(on ? Theme.accent : Theme.textDim.opacity(0.85))
             .frame(maxWidth: .infinity)
             .frame(height: 46)
             .background(
