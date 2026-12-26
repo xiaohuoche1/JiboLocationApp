@@ -30,10 +30,6 @@ struct LocateView: View {
         return Theme.textFaint
     }
 
-    private var favorited: Bool {
-        store.isFavorited(lat: center.latitude, lng: center.longitude)
-    }
-
     var body: some View {
         ZStack {
             AMapView(focus: center,
@@ -79,17 +75,6 @@ struct LocateView: View {
                 .padding(.bottom, 108)
             }
 
-            // 右上角：收藏 + 对准落点
-            VStack {
-                HStack {
-                    Spacer()
-                    topButtons
-                }
-                .padding(.trailing, 14)
-                .padding(.top, 136)
-                Spacer(minLength: 0)
-            }
-
             // 右下角：搜索 + 当前定位
             VStack {
                 Spacer(minLength: 0)
@@ -126,7 +111,7 @@ struct LocateView: View {
         }
         .alert(isPresented: $showInfo) {
             Alert(title: Text("怎么用"),
-                  message: Text("· 左上角飞机：亮=已开启定位接管，灭=已关闭，点一下切换\n· 右上角指南针：显示手机朝向（红针指北）\n· 拖动地图，中间蓝点就是落点；长按地图直接定位到手指处\n· 右下角：放大镜搜地名（点结果即落点）、箭头回到当前定位\n· 右上星标收藏、准星回到已保存落点\n\n当前：\(store.mode.title) · \(store.scopeText)\n配置域：local.jibo.location"),
+                  message: Text("· 左上角飞机：亮=已开启定位接管，灭=已关闭，点一下切换\n· 右上角指南针：显示手机朝向，盘面标北/东/南/西\n· 拖动地图，中间蓝点就是落点；长按地图直接定位到手指处\n· 右下角：放大镜搜地名（点结果即落点）、箭头回到当前定位\n\n当前：\(store.mode.title) · \(store.scopeText)\n配置域：local.jibo.location"),
                   dismissButton: .default(Text("知道了")))
         }
         .sheet(isPresented: $showSearch) {
@@ -158,7 +143,7 @@ struct LocateView: View {
                 }
             }
 
-            RoundIconButton(icon: "info", size: 34, tint: Theme.textDim) { showInfo = true }
+            RoundIconButton(icon: "info", size: 42, tint: Theme.textDim) { showInfo = true }
 
             Spacer(minLength: 0)
 
@@ -281,21 +266,6 @@ struct LocateView: View {
                 .stroke(Theme.stroke, lineWidth: 1)
         )
         .shadow(color: Theme.cardShadow, radius: 12, x: 0, y: 5)
-    }
-
-    private var topButtons: some View {
-        VStack(spacing: 10) {
-            RoundIconButton(icon: favorited ? "star.fill" : "star",
-                            size: 44,
-                            tint: favorited ? Theme.warn : Theme.textDim) {
-                store.favorite(lat: center.latitude, lng: center.longitude, name: store.placeName)
-            }
-            RoundIconButton(icon: "scope", size: 44) {
-                focus(on: CLLocationCoordinate2D(latitude: store.latitude, longitude: store.longitude),
-                      animated: true)
-                store.showToast("已对准落点")
-            }
-        }
     }
 
     private var bottomButtons: some View {

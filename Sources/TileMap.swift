@@ -394,6 +394,10 @@ struct CompassBadge: View {
 
     private var trimmed: Double { heading.degrees.truncatingRemainder(dividingBy: 360) }
 
+    private var cardinals: [(name: String, angle: Double)] {
+        [("北", 0), ("东", 90), ("南", 180), ("西", 270)]
+    }
+
     var body: some View {
         ZStack {
             // 玻璃底
@@ -409,14 +413,18 @@ struct CompassBadge: View {
                     Capsule()
                         .fill(major ? Theme.text.opacity(0.34) : Theme.textFaint.opacity(0.28))
                         .frame(width: major ? 1.6 : 1, height: major ? 6 : 3.2)
-                        .offset(y: -15)
+                        .offset(y: -16)
                         .rotationEffect(.degrees(Double(i) * 10))
                 }
 
-                Text("N")
-                    .font(.system(size: 8.5, weight: .heavy))
-                    .foregroundColor(Theme.accent)
-                    .offset(y: -25.5)
+                ForEach(cardinals, id: \.angle) { item in
+                    Text(item.name)
+                        .font(.system(size: item.angle == 0 ? 10 : 8, weight: item.angle == 0 ? .heavy : .semibold))
+                        .foregroundColor(item.angle == 0 ? Theme.accent : Theme.textDim.opacity(0.75))
+                        .rotationEffect(.degrees(-item.angle))
+                        .offset(y: -23)
+                        .rotationEffect(.degrees(item.angle))
+                }
             }
             .rotationEffect(.degrees(-trimmed))
 
@@ -440,7 +448,7 @@ struct CompassBadge: View {
                 .frame(width: 6, height: 5)
                 .offset(y: -26)
         }
-        .frame(width: 48, height: 48)
+        .frame(width: 52, height: 52)
         .shadow(color: Theme.cardShadow, radius: 12, x: 0, y: 5)
     }
 }
