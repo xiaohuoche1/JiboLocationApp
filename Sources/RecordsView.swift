@@ -6,39 +6,12 @@ struct RecordsView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
-
                 header
-
                 if store.records.isEmpty {
                     emptyState
                 } else {
-                    GlassCard(padding: 0) {
-                        VStack(spacing: 0) {
-                            ForEach(Array(store.records.indices), id: \.self) { i in
-                                let entry = store.records[i]
-                                RecordRow(entry: entry,
-                                          isCurrent: abs(entry.lat - store.latitude) < 1e-7
-                                                      && abs(entry.lng - store.longitude) < 1e-7
-                                                      && store.power) {
-                                    withAnimation(.easeInOut(duration: 0.2)) {
-                                        store.toggleRecord(entry)
-                                    }
-                                } onDelete: {
-                                    withAnimation(.easeInOut(duration: 0.2)) {
-                                        store.deleteRecord(entry)
-                                    }
-                                }
-                                if i < store.records.count - 1 {
-                                    Rectangle()
-                                        .fill(Theme.stroke)
-                                        .frame(height: 1)
-                                        .padding(.leading, 14)
-                                }
-                            }
-                        }
-                    }
+                    listCard
                 }
-
                 Text("点一条记录立刻定位过去；再点一次同一条就关掉。最近保存的 30 条会留在这里。")
                     .font(.system(size: 10.5))
                     .foregroundColor(Theme.textFaint)
@@ -49,6 +22,42 @@ struct RecordsView: View {
             .padding(.bottom, 96)
         }
         .background(Theme.bg.ignoresSafeArea())
+    }
+
+    private var listCard: some View {
+        GlassCard(padding: 0) {
+            VStack(spacing: 0) {
+                ForEach(Array(store.records.indices), id: \.self) { index in
+                    row(at: index)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func row(at index: Int) -> some View {
+        let entry = store.records[index]
+        RecordRow(entry: entry, isCurrent: isCurrent(entry)) {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                store.toggleRecord(entry)
+            }
+        } onDelete: {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                store.deleteRecord(entry)
+            }
+        }
+        if index < store.records.count - 1 {
+            Rectangle()
+                .fill(Theme.stroke)
+                .frame(height: 1)
+                .padding(.leading, 14)
+        }
+    }
+
+    private func isCurrent(_ entry: RecordEntry) -> Bool {
+        abs(entry.lat - store.latitude) < 1e-7
+            && abs(entry.lng - store.longitude) < 1e-7
+            && store.power
     }
 
     private var header: some View {
