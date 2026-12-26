@@ -19,7 +19,7 @@ struct LocateView: View {
     @State private var zoomDelta = 0
     /// 每次「当前定位」加一，触发放大到约 3 公里视野
     @State private var fitToken = 0
-    /// 每次进来先贴到当前定位；「当前定位」按钮再放到 3 公里
+    /// 每次进来先贴到当前定位（500 米视野）；「当前定位」按钮收窄到 100 米
     @State private var fitMeters: CGFloat = 50
     /// 双击地图：跟随手机朝向旋转
     @State private var followHeading = false
@@ -154,7 +154,7 @@ struct LocateView: View {
                   animated: false)
             store.suspendSimulationForRealFix()
             locator.shiftToGCJ = store.chinaShift
-            fitMeters = 200
+            fitMeters = 500
             fitToken += 1
             locator.request()
         }
@@ -403,7 +403,7 @@ struct LocateView: View {
         userMoved = false
         store.suspendSimulationForRealFix()
         locator.shiftToGCJ = store.chinaShift
-        fitMeters = 50
+        fitMeters = 100
         fitToken += 1
         locator.request()
         if locator.denied { store.showToast("未获得定位权限，请在系统设置里打开") }
