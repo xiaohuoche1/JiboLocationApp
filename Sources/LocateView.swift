@@ -45,7 +45,10 @@ struct LocateView: View {
                      onLongPress: { c in
                          center = c
                          token += 1
-                         store.showToast("落点已移到长按位置")
+                         // 长按即定位生效，不再让用户确认
+                         if !store.power { store.power = true }
+                         store.apply(lat: c.latitude, lng: c.longitude, name: "")
+                         store.showToast("已定位到长按位置")
                      },
                      onLoadState: { _ in })
                 .ignoresSafeArea()
