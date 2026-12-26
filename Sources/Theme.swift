@@ -33,6 +33,23 @@ enum Theme {
 
     static var cardShadow: Color { Color(hex: 0x0B2A4A, alpha: 0.10) }
 
+    // MARK: 液态玻璃
+
+    /// 玻璃边框：左上高光、右下收暗
+    static var glassStroke: LinearGradient {
+        LinearGradient(stops: [
+            .init(color: Color.white.opacity(0.95), location: 0),
+            .init(color: Color.white.opacity(0.35), location: 0.45),
+            .init(color: Color.white.opacity(0.12), location: 1)
+        ], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    /// 面板高光条（贴在顶部的一道亮线）
+    static var glassSheen: LinearGradient {
+        LinearGradient(colors: [Color.white.opacity(0.85), Color.white.opacity(0.0)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+
     /// 地图上下渐隐遮罩，让浮层压住底图更清楚
     static var topScrim: LinearGradient {
         LinearGradient(colors: [Color.white.opacity(0.92), Color.white.opacity(0.0)],
@@ -70,14 +87,30 @@ struct GlassCard<Content: View>: View {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(Theme.card)
+                ZStack {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .fill(Color.white.opacity(0.55))
+                    // 顶部一道高光，玻璃感
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .fill(Theme.glassSheen)
+                        .mask(
+                            LinearGradient(colors: [.white, .clear],
+                                           startPoint: .top, endPoint: .center)
+                        )
+                        .opacity(0.5)
+                }
             )
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .stroke(Theme.stroke, lineWidth: 1)
+                    .strokeBorder(Theme.glassStroke, lineWidth: 1)
             )
-            .shadow(color: Theme.cardShadow, radius: 14, x: 0, y: 6)
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(Theme.stroke, lineWidth: 0.8)
+            )
+            .shadow(color: Color(hex: 0x0B2A4A, alpha: 0.12), radius: 18, x: 0, y: 8)
     }
 }
 
@@ -130,9 +163,15 @@ struct RoundIconButton: View {
                 .font(.system(size: size * 0.40, weight: .semibold))
                 .foregroundColor(tint)
                 .frame(width: size, height: size)
-                .background(Circle().fill(background))
-                .overlay(Circle().stroke(Theme.stroke, lineWidth: 1))
-                .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
+                .background(
+                    ZStack {
+                        Circle().fill(.ultraThinMaterial)
+                        Circle().fill(background.opacity(0.72))
+                    }
+                )
+                .overlay(Circle().strokeBorder(Theme.glassStroke, lineWidth: 1))
+                .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 0.7))
+                .shadow(color: Color(hex: 0x0B2A4A, alpha: 0.14), radius: 12, x: 0, y: 5)
         }
         .buttonStyle(.plain)
     }

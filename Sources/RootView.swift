@@ -28,7 +28,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Theme.bg.ignoresSafeArea()
+            AppWallpaper()
 
             Group {
                 switch tab {
@@ -41,6 +41,7 @@ struct RootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             TabBar(selection: $tab)
+                .frame(maxWidth: 460)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 6)
         }
@@ -52,6 +53,31 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.18), value: store.toast)
+    }
+}
+
+/// 背景：柔和光斑，让玻璃层有东西可折射
+struct AppWallpaper: View {
+    var body: some View {
+        ZStack {
+            Theme.bg
+            Circle()
+                .fill(Theme.accent.opacity(0.22))
+                .frame(width: 420, height: 420)
+                .blur(radius: 90)
+                .offset(x: -130, y: -300)
+            Circle()
+                .fill(Color(hex: 0x54E0C0).opacity(0.20))
+                .frame(width: 380, height: 380)
+                .blur(radius: 90)
+                .offset(x: 160, y: -60)
+            Circle()
+                .fill(Color(hex: 0x9B8CFF).opacity(0.18))
+                .frame(width: 400, height: 400)
+                .blur(radius: 100)
+                .offset(x: 120, y: 340)
+        }
+        .ignoresSafeArea()
     }
 }
 
@@ -68,16 +94,14 @@ struct TabBar: View {
         .background(
             ZStack {
                 Capsule(style: .continuous).fill(.ultraThinMaterial)
-                Capsule(style: .continuous).fill(Color.white.opacity(0.72))
+                Capsule(style: .continuous).fill(Color.white.opacity(0.62))
             }
         )
         .overlay(
-            Capsule(style: .continuous)
-                .stroke(Color.white.opacity(0.9), lineWidth: 1)
+            Capsule(style: .continuous).strokeBorder(Theme.glassStroke, lineWidth: 1)
         )
         .overlay(
-            Capsule(style: .continuous)
-                .stroke(Theme.stroke, lineWidth: 1)
+            Capsule(style: .continuous).strokeBorder(Theme.stroke, lineWidth: 0.8)
         )
         .shadow(color: Color(hex: 0x0B2A4A, alpha: 0.16), radius: 22, x: 0, y: 10)
     }
@@ -102,7 +126,11 @@ struct TabBar: View {
             .frame(height: 46)
             .background(
                 Capsule(style: .continuous)
-                    .fill(on ? Theme.accent.opacity(0.10) : Color.clear)
+                    .fill(on ? Theme.accent.opacity(0.14) : Color.clear)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(on ? Color.white.opacity(0.65) : Color.clear, lineWidth: 1)
             )
             .contentShape(Rectangle())
         }
