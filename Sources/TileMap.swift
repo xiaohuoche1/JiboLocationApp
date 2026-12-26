@@ -81,7 +81,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
     static let zBase = 15
     static let worldSize = kWorldSize
 
-    private(set) var center = CGPoint(x: kWorldSize / 2, y: kWorldSize / 2)
+    private(set) var centerWorld = CGPoint(x: kWorldSize / 2, y: kWorldSize / 2)
     private var scale: CGFloat = 1
     private var minScale: CGFloat = 0.35
     private var maxScale: CGFloat = 12
@@ -112,7 +112,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         return CLLocationCoordinate2D(latitude: lat, longitude: lng)
     }
 
-    var currentCoordinate: CLLocationCoordinate2D { Self.coordinate(center) }
+    var currentCoordinate: CLLocationCoordinate2D { Self.coordinate(centerWorld) }
 
     // MARK: 生命周期
 
@@ -141,7 +141,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
     // MARK: 对外
 
     func setCenter(_ c: CLLocationCoordinate2D, animated: Bool) {
-        center = Self.worldPoint(c)
+        centerWorld = Self.worldPoint(c)
         setNeedsLayout()
         if animated {
             UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut]) {
@@ -161,14 +161,14 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         let t = g.translation(in: self)
         switch g.state {
         case .began:
-            panStart = center
+            panStart = centerWorld
         case .changed:
             var p = CGPoint(x: panStart.x - t.x / scale, y: panStart.y - t.y / scale)
             p.y = min(CGFloat(kWorldSize) - 1, max(1, p.y))
             var wrapped = p.x.truncatingRemainder(dividingBy: CGFloat(kWorldSize))
             if wrapped < 0 { wrapped += CGFloat(kWorldSize) }
             p.x = wrapped
-            center = p
+            centerWorld = p
             setNeedsLayout()
         case .ended, .cancelled, .failed:
             onCenterChange?(currentCoordinate)
@@ -189,10 +189,10 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
     @objc private func handlePress(_ g: UILongPressGestureRecognizer) {
         guard g.state == .began else { return }
         let p = g.location(in: self)
-        let world = CGPoint(x: center.x + (p.x - bounds.midX) / scale,
-                            y: center.y + (p.y - bounds.midY) / scale)
+        let world = CGPoint(x: centerWorld.x + (p.x - bounds.midX) / scale,
+                            y: centerWorld.y + (p.y - bounds.midY) / scale)
         let coordinate = Self.coordinate(world)
-        center = world
+        centerWorld = world
         setNeedsLayout()
         onLongPress?(coordinate)
     }
@@ -212,8 +212,8 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
 
         let halfW = bounds.width / 2 / scale
         let halfH = bounds.height / 2 / scale
-        let minX = center.x - halfW, maxX = center.x + halfW
-        let minY = center.y - halfH, maxY = center.y + halfH
+        let minX = centerWorld.x - halfW, maxX = centerWorld.x + halfW
+        let minY = centerWorld.y - halfH, maxY = centerWorld.y + halfH
 
         let tx0 = max(0, Int(floor(minX * factor / 256)) - 1)
         let tx1 = min(tilesPerAxis - 1, Int(floor(maxX * factor / 256)) + 1)
@@ -230,8 +230,8 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
 
                 let worldX = Double(tx) * 256 / factor
                 let worldY = Double(ty) * 256 / factor
-                let originX = CGFloat((worldX - Double(center.x)) * Double(scale)) + bounds.midX
-                let originY = CGFloat((worldY - Double(center.y)) * Double(scale)) + bounds.midY
+                let originX = CGFloat((worldX - Double(centerWorld.x)) * Double(scale)) + bounds.midX
+                let originY = CGFloat((worldY - Double(centerWorld.y)) * Double(scale)) + bounds.midY
                 let frame = CGRect(x: originX, y: originY, width: tileScreen + 0.6, height: tileScreen + 0.6)
 
                 let view = tileViews[key] ?? makeTileView(key)
