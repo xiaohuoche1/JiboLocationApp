@@ -19,7 +19,7 @@ final class TileLoader {
         cfg.timeoutIntervalForRequest = 12
         cfg.httpMaximumConnectionsPerHost = 6
         session = URLSession(configuration: cfg)
-        cache.countLimit = 400
+        cache.countLimit = 220
     }
 
     static func key(_ z: Int, _ x: Int, _ y: Int) -> String { "\(z)_\(x)_\(y)" }
@@ -203,7 +203,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         super.layoutSubviews()
         guard bounds.width > 1, bounds.height > 1 else { return }
 
-        let zFloat = log2(Double(scale)) + Double(Self.zBase)
+        let zFloat = log2(Double(scale)) + Double(Self.zBase) + 1.0
         let tileZ = max(3, min(18, Int(zFloat.rounded())))
         let factor = pow(2.0, Double(tileZ - Self.zBase))     // 每世界像素多少瓦片像素
         let tileScale = scale / CGFloat(factor)               // 瓦片显示缩放

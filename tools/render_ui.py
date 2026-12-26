@@ -132,8 +132,8 @@ def circle(d, cx, cy, r, fill=None, outline=None, width=1):
 
 # ---------------------------------------------------------------- 地图底图
 TILE = 14
-XBASE, YBASE = 13308, 6239
-COLS, ROWS = 3, 6
+XBASE, YBASE = 13487, 6206
+COLS, ROWS = 5, 6
 CACHE = "/tmp/amap_tiles"
 
 
@@ -270,6 +270,12 @@ def round_button(img, cx, cy, r, icon, tint=C_TEXT, bg=(255, 255, 255, 250), bor
                 rr = 7.4 if i % 2 == 0 else 3.2
                 pts.append((px(cx + rr * math.cos(ang)), px(cy + rr * math.sin(ang) + 0.6)))
             d.polygon(pts, outline=tint, width=max(1, px(1.4)))
+        elif icon == "plane":
+            d.polygon([(px(cx - 6.4), px(cy - 6.4)), (px(cx + 7.2), px(cy)),
+                       (px(cx - 6.4), px(cy + 6.4)), (px(cx - 3.6), px(cy))], fill=tint)
+        elif icon == "mag":
+            circle(d, cx - 0.6, cy - 0.6, 5.4, outline=tint, width=1.5)
+            d.line([px(cx + 3.4), px(cy + 3.4), px(cx + 6.6), px(cy + 6.6)], fill=tint, width=px(1.7))
         elif icon == "scope":
             circle(d, cx, cy, 7, outline=tint, width=1.5)
             circle(d, cx, cy, 3, outline=tint, width=1.5)
@@ -310,15 +316,15 @@ APPS = [
 
 # ---------------------------------------------------------------- 页面 1：虚拟定位
 def page_locate():
-    img = map_background(W * S, H * S, 13309, 6242)
-    shadow(img, (12, 598, 378, 772), 22, blur=18, alpha=26, dy=6)
-    fill_round(img, (12, 598, 378, 772), 22, (255, 255, 255, 249))
-    stroke_round(img, (12, 598, 378, 772), 22, C_LINE + (255,), 0.8)
+    img = map_background(W * S, H * S, 13489, 6209)
+    shadow(img, (12, 612, 378, 730), 22, blur=18, alpha=26, dy=6)
+    fill_round(img, (12, 612, 378, 730), 22, (255, 255, 255, 249))
+    stroke_round(img, (12, 612, 378, 730), 22, C_LINE + (255,), 0.8)
 
     top_fade(img, 132)
     status_bar(img, dark=True)
 
-    round_button(img, 33, 69, 19, "back")
+    round_button(img, 33, 69, 21, "plane", tint=(255, 255, 255), bg=C_ACCENT + (255,))
     # 状态胶囊
     label = "虚拟定位中"
     wlab = tw(label, 13, "bold") + 34
@@ -345,39 +351,25 @@ def page_locate():
     semi(img, lambda d: circle(d, 195, 388, 15, fill=(255, 255, 255, 255)))
     semi(img, lambda d: circle(d, 195, 388, 9, fill=C_ACCENT + (255,)))
     semi(img, lambda d: circle(d, 195, 388, 3, fill=(255, 255, 255, 255)))
-    coord = "39.352010, 112.433265"
+    coord = "39.908722, 116.397499"
     wc = tw(coord, 11, "mono") + 18
     capsule(img, (195 - wc / 2, 412, 195 + wc / 2, 434), fill=(255, 255, 255, 245),
             outline=C_LINE, sw=0.8)
     semi(img, lambda d: text(d, (195, 423), coord, 11, C_TEXT, "mono", anchor="mm"))
 
-    # 右侧按钮
-    round_button(img, 354, 438, 22, "star", tint=C_DIM)
-    round_button(img, 354, 492, 22, "pin", tint=(255, 255, 255), bg=C_ACCENT + (255,))
-    round_button(img, 354, 546, 22, "scope", tint=C_DIM)
+    # 右侧按钮（最后一个放大镜落在右下角）
+    round_button(img, 354, 440, 22, "star", tint=C_DIM)
+    round_button(img, 354, 488, 22, "pin", tint=(255, 255, 255), bg=C_ACCENT + (255,))
+    round_button(img, 354, 536, 22, "scope", tint=C_DIM)
+    round_button(img, 354, 584, 22, "mag", tint=C_ACCENT)
 
-    # 底部面板
-    text(ImageDraw.Draw(img), (26, 612), "落点坐标", 11, C_FAINT, "reg")
-    semi(img, lambda d: text(d, (26, 626), coord, 16, C_TEXT, "mono"))
-    chip = "搜索地址"
-    wch = tw(chip, 11.5) + 34
-    capsule(img, (352 - wch, 618, 352, 644), fill=C_ACCENT + (26,))
-    def mag(d):
-        cx, cy = 352 - wch + 15, 631
-        d.ellipse([px(cx - 4), px(cy - 4), px(cx + 4), px(cy + 4)], outline=C_ACCENT, width=px(1.3))
-        d.line([px(cx + 3), px(cy + 3), px(cx + 6), px(cy + 6)], fill=C_ACCENT, width=px(1.3))
-    semi(img, mag)
-    semi(img, lambda d: text(d, (352 - wch + 25, 631), chip, 11.5, C_ACCENT, "reg", anchor="lm"))
-    hline(img, 26, 660, 352)
+    # 底部面板：只有坐标 + 开关 + 主按钮
+    text(ImageDraw.Draw(img), (26, 628), "落点坐标", 11, C_FAINT, "reg")
+    semi(img, lambda d: text(d, (26, 646), coord, 16, C_TEXT, "mono"))
+    toggle(img, (312, 634, 348, 654), True)
 
-    # 地点行
-    semi(img, lambda d: circle(d, 33, 682, 7, fill=C_ACCENT + (255,)))
-    text(ImageDraw.Draw(img), (47, 682), "朔城区 · 张辽路", 14, C_TEXT, "reg", anchor="lm")
-    toggle(img, (312, 672, 348, 692), True)
-
-    # 主按钮
-    grad_round(img, (26, 710, 352, 754), 14, C_ALT, C_ACCENT)
-    text(ImageDraw.Draw(img), (189, 732), "保存并应用", 15, (255, 255, 255), "bold", anchor="mm")
+    grad_round(img, (26, 668, 352, 712), 14, C_ALT, C_ACCENT)
+    text(ImageDraw.Draw(img), (189, 690), "保存并应用", 15, (255, 255, 255), "bold", anchor="mm")
 
     tabbar(img, 0)
     return img
@@ -473,9 +465,9 @@ def page_records():
     semi(img, lambda dd: text(dd, (348, 71), "清空", 12, C_DIM, "reg", anchor="mm"))
 
     rows = [
-        ("朔城区 · 张辽路", "39.352010, 112.433265", "12-26 21:04", True),
-        ("北京 · 天安门", "39.908722, 116.397499", "12-25 09:12", False),
-        ("怀仁 · 仁德广场", "39.827561, 113.100142", "12-24 18:40", False),
+        ("故宫博物院", "39.916345, 116.397155", "12-26 21:04", True),
+        ("外滩", "31.239880, 121.490009", "12-25 09:12", False),
+        ("西湖", "30.245000, 120.150000", "12-24 18:40", False),
     ]
     top = 116
     rh = 78

@@ -119,10 +119,17 @@ struct LocateView: View {
 
     private var topBar: some View {
         HStack(spacing: 12) {
-            RoundIconButton(icon: "arrow.counterclockwise", size: 38) {
-                focus(on: CLLocationCoordinate2D(latitude: store.latitude, longitude: store.longitude),
-                      animated: true)
-                store.showToast("已回到落点")
+            RoundIconButton(icon: "airplane",
+                            size: 42,
+                            tint: store.power ? .white : Theme.textDim,
+                            background: store.power ? Theme.accent : .white) {
+                withAnimation(.easeInOut(duration: 0.18)) { store.power.toggle() }
+                store.syncLocationSimulation(force: true)
+                if store.power {
+                    store.showToast(store.simActive ? "定位已开启" : "定位已开启（模拟未生效）")
+                } else {
+                    store.showToast("定位已关闭")
+                }
             }
 
             Spacer(minLength: 0)
