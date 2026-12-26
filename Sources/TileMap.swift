@@ -390,10 +390,12 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         let minX = centerWorld.x - halfW, maxX = centerWorld.x + halfW
         let minY = centerWorld.y - halfH, maxY = centerWorld.y + halfH
 
-        let tx0 = max(0, Int(floor(minX * factor / 256)) - 1)
-        let tx1 = min(tilesPerAxis - 1, Int(floor(maxX * factor / 256)) + 1)
-        let ty0 = max(0, Int(floor(minY * factor / 256)) - 1)
-        let ty1 = min(tilesPerAxis - 1, Int(floor(maxY * factor / 256)) + 1)
+        // 外圈多备两环，拖动时边缘不容易闪白
+        let margin = 2
+        let tx0 = max(0, Int(floor(minX * factor / 256)) - margin)
+        let tx1 = min(tilesPerAxis - 1, Int(floor(maxX * factor / 256)) + margin)
+        let ty0 = max(0, Int(floor(minY * factor / 256)) - margin)
+        let ty1 = min(tilesPerAxis - 1, Int(floor(maxY * factor / 256)) + margin)
         guard tx0 <= tx1, ty0 <= ty1 else { return }
 
         var alive = Set<String>()
@@ -478,7 +480,16 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
                 self.didLoadAny = true
                 self.onLoadState?(true)
             }
-            self.tileViews[key]?.image = image
+            guard let view = self.tileViews[key] else { return }
+            if view.image == nil {
+                view.alpha = 0
+                view.image = image
+                UIView.animate(withDuration: 0.16, delay: 0, options: [.curveEaseOut]) {
+                    view.alpha = 1
+                }
+            } else {
+                view.image = image
+            }
         }
     }
 }

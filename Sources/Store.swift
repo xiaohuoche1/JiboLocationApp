@@ -375,6 +375,7 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
     var shiftToGCJ = true
     private let manager = CLLocationManager()
     private var best: CLLocation?
+    private var samples: [CLLocation] = []
     private var startedAt = Date()
     private var settleTimer: Timer?
 
@@ -403,6 +404,7 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// 连采几秒，取最准的一条，避免一上来拿到的是缓存粗点
     private func begin() {
         best = nil
+        samples.removeAll()
         startedAt = Date()
         busy = true
         manager.startUpdatingLocation()
@@ -417,10 +419,34 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
         settleTimer = nil
         manager.stopUpdatingLocation()
         busy = false
-        if let b = best {
-            coordinate = shiftToGCJ ? ChinaCoord.gcj(b.coordinate) : b.coordinate
-            accuracy = b.horizontalAccuracy
+        // 多次采样按精度加权平均，抖动明显比单点小
+        guard let anchor = best else { return }
+        let limit = max(12.0, anchor.horizontalAccuracy * 1.8)
+        let pool = samples.filter {
+            $0.horizontalAccuracy > 0
+                && $0.horizontalAccuracy <= limit
+                && $0.distance(from: anchor) <= 18
         }
+        var lat = anchor.coordinate.latitude
+        var lng = anchor.coordinate.longitude
+        if pool.count >= 2 {
+            var sumLat = 0.0, sumLng = 0.0, sumW = 0.0
+            for s in pool {
+                let acc = max(3.0, s.horizontalAccuracy)
+                let w = 1.0 / (acc * acc)
+                sumLat += s.coordinate.latitude * w
+                sumLng += s.coordinate.longitude * w
+                sumW += w
+            }
+            if sumW > 0 {
+                lat = sumLat / sumW
+                lng = sumLng / sumW
+            }
+        }
+        let merged = CLLocationCoordinate2D(latitude: lat, longitude: lng)
+        coordinate = shiftToGCJ ? ChinaCoord.gcj(merged) : merged
+        accuracy = min(anchor.horizontalAccuracy,
+                       pool.map { $0.horizontalAccuracy }.min() ?? anchor.horizontalAccuracy)
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -444,8 +470,9 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         for location in locations {
             let fresh = now.timeIntervalSince(location.timestamp) < 12
-            let usable = location.horizontalAccuracy > 0 && location.horizontalAccuracy < 300
+            let usable = location.horizontalAccuracy > 0 && location.horizontalAccuracy < 60
             guard fresh, usable else { continue }
+            samples.append(location)
             if best == nil || location.horizontalAccuracy < (best?.horizontalAccuracy ?? .greatestFiniteMagnitude) {
                 best = location
             }
@@ -453,8 +480,8 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
 
         // 够准就马上收：12m 内直接结束，采了一会儿 35m 内也不再等
         if let b = best {
-            if b.horizontalAccuracy <= 12 { finish(); return }
-            if now.timeIntervalSince(startedAt) > 1.0 && b.horizontalAccuracy <= 35 { finish(); return }
+            if b.horizontalAccuracy <= 8 { finish(); return }
+            if now.timeIntervalSince(startedAt) > 1.2 && b.horizontalAccuracy <= 25 { finish(); return }
         }
     }
 

@@ -146,7 +146,7 @@ struct LocateView: View {
                   animated: false)
             store.suspendSimulationForRealFix()
             locator.shiftToGCJ = store.chinaShift
-            fitMeters = 50
+            fitMeters = 200
             fitToken += 1
             locator.request()
         }
