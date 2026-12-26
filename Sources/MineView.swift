@@ -31,7 +31,7 @@ struct MineView: View {
 
             }
             .padding(.horizontal, 16)
-            .padding(.top, 8)
+            .padding(.top, 34)
             .padding(.bottom, 96)
         }
         .background(Theme.bg.ignoresSafeArea())
