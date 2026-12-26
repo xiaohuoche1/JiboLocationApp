@@ -29,11 +29,8 @@ struct LocateView: View {
     @State private var markerCoord: CLLocationCoordinate2D?
     @State private var markerTask: Task<Void, Never>?
 
-    /// 接管时定位点钉在设定的坐标上；没接管时它就是地图中心
-    private var markerPoint: CLLocationCoordinate2D {
-        if store.power, let c = markerCoord { return c }
-        return center
-    }
+    /// 定位点跟着屏幕中心走：拖地图时它不动，长按改点后地图平移、它跟着落点走
+    private var markerPoint: CLLocationCoordinate2D { center }
 
     private var coordText: String {
         String(format: "%.6f, %.6f", center.latitude, center.longitude)
@@ -310,7 +307,7 @@ struct LocateView: View {
             .clipShape(Capsule())
             .shadow(color: Theme.cardShadow, radius: 9, x: 0, y: 3)
         }
-        .offset(x: markerOffset.width, y: markerOffset.height - 10)
+        .offset(y: -10)
         .allowsHitTesting(false)
     }
 
@@ -415,40 +412,24 @@ struct LocateView: View {
         token += 1
     }
 
-    /// 地图回调上来的偏移：小抖动直接忽略，异步写状态避免在视图更新中改 @State
+    /// 定位点固定在屏幕中心，地图回调的偏移一律忽略
     private func pushMarker(_ p: CGPoint) {
-        let size = CGSize(width: p.x, height: p.y)
-        if abs(size.width - markerOffset.width) < 0.5 && abs(size.height - markerOffset.height) < 0.5 {
-            return
-        }
-        DispatchQueue.main.async {
-            markerOffset = size
-        }
+        if markerOffset != .zero { markerOffset = .zero }
     }
 
     /// 定位点从旧坐标滑到新坐标（约 0.5 秒），地图同时在平移，看上去就是「直接挪过去」
     private func moveMarker(to c: CLLocationCoordinate2D, animated: Bool) {
         markerTask?.cancel()
-        guard animated, let from = markerCoord else {
-            markerCoord = c
-            return
-        }
-        if abs(c.latitude - from.latitude) < 1e-9 && abs(c.longitude - from.longitude) < 1e-9 {
-            markerCoord = c
-            return
-        }
-        markerTask = Task { @MainActor in
-            let steps = 26
-            for i in 1...steps {
-                if Task.isCancelled { return }
-                try? await Task.sleep(nanoseconds: 20_000_000)
-                if Task.isCancelled { return }
-                let t = Double(i) / Double(steps)
-                let e = 1 - pow(1 - t, 3)
-                markerCoord = CLLocationCoordinate2D(
-                    latitude: from.latitude + (c.latitude - from.latitude) * e,
-                    longitude: from.longitude + (c.longitude - from.longitude) * e)
-            }
-        }
+        markerCoord = c
+    }
+
+    private func focus(on coordinate: CLLocationCoordinate2D, animated: Bool) {
+        center = coordinate
+        token += 1
+    }
+
+    /// 定位点固定在屏幕中心，地图回调的偏移一律忽略
+    private func pushMarker(_ p: CGPoint) {
+        if markerOffset != .zero { markerOffset = .zero }
     }
 }
