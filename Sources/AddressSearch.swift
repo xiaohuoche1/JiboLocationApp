@@ -6,112 +6,91 @@ struct PlaceHit: Identifiable {
     let id = UUID()
     let name: String
     let address: String
-    let coordinate: CLLocationCoordinate2D
+    var coordinate: CLLocationCoordinate2D?
+    var completion: MKLocalSearchCompletion?
 }
 
-final class SearchModel: ObservableObject {
+/// 边走边搜：用 MKLocalSearchCompleter 拿系统地图的联想（苹果地图同一份数据）
+final class SearchModel: NSObject, ObservableObject, MKLocalSearchCompleterDelegate {
     @Published var query = ""
     @Published var results: [PlaceHit] = []
     @Published var loading = false
     @Published var message: String?
-    @Published var amapKey: String = UserDefaults.standard.string(forKey: "JiboLocation.AMapKey") ?? ""
+    @Published var resolvingID: UUID?
 
-    private var appleSearch: MKLocalSearch?
-    private var amapTask: URLSessionDataTask?
+    private let completer = MKLocalSearchCompleter()
+    private var debounce: DispatchWorkItem?
+    private var resolveSearch: MKLocalSearch?
 
-    func saveKey() {
-        UserDefaults.standard.set(amapKey, forKey: "JiboLocation.AMapKey")
+    override init() {
+        super.init()
+        completer.delegate = self
+        completer.resultTypes = [.address, .pointOfInterest]
     }
 
-    func run(around: CLLocationCoordinate2D) {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else {
-            results = []
-            message = "输入地名或地址，例如「人民广场」「火车站」"
-            return
-        }
-        loading = true
-        message = nil
-        results = []
-
-        if !amapKey.trimmingCharacters(in: .whitespaces).isEmpty {
-            runAMap(q, around: around)
-        } else {
-            runApple(q, around: around)
-        }
-    }
-
-    // MARK: - 系统地图搜索（免 key）
-
-    private func runApple(_ q: String, around: CLLocationCoordinate2D) {
-        appleSearch?.cancel()
-        let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = q
-        request.region = MKCoordinateRegion(
+    func configure(around: CLLocationCoordinate2D) {
+        completer.region = MKCoordinateRegion(
             center: around,
-            span: MKCoordinateSpan(latitudeDelta: 0.8, longitudeDelta: 0.8))
-
-        let search = MKLocalSearch(request: request)
-        appleSearch = search
-        search.start { [weak self] response, error in
-            DispatchQueue.main.async {
-                guard let self = self else { return }
-                self.loading = false
-                if let items = response?.mapItems, !items.isEmpty {
-                    self.results = items.prefix(25).map { item in
-                        PlaceHit(name: item.name ?? "未命名地点",
-                                 address: item.placemark.title ?? "",
-                                 coordinate: item.placemark.coordinate)
-                    }
-                } else {
-                    let reason = error == nil ? "没搜到结果" : "搜索服务不可用"
-                    self.message = "\(reason)，试试更短的地名，或在下方填高德 key"
-                }
-            }
-        }
+            span: MKCoordinateSpan(latitudeDelta: 8, longitudeDelta: 8))
     }
 
-    // MARK: - 高德搜索（需要 Web 服务 key）
+    func typed(_ text: String) {
+        query = text
+        debounce?.cancel()
 
-    private func runAMap(_ q: String, around: CLLocationCoordinate2D) {
-        let key = amapKey.trimmingCharacters(in: .whitespaces)
-        let kw = q.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? q
-        let loc = String(format: "%.6f,%.6f", around.longitude, around.latitude)
-        let str = "https://restapi.amap.com/v3/assistant/inputtips?key=\(key)&keywords=\(kw)&location=\(loc)&citylimit=false"
-        guard let url = URL(string: str) else {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard trimmed.count >= 1 else {
+            results = []
+            message = nil
             loading = false
             return
         }
-        amapTask?.cancel()
-        amapTask = URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-            var hits: [PlaceHit] = []
-            if let data = data,
-               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let tips = obj["tips"] as? [[String: Any]] {
-                for tip in tips {
-                    guard let location = tip["location"] as? String, !location.isEmpty else { continue }
-                    let parts = location.split(separator: ",")
-                    guard parts.count == 2,
-                          let lng = Double(parts[0]), let lat = Double(parts[1]) else { continue }
-                    let name = (tip["name"] as? String) ?? "未命名地点"
-                    let district = (tip["district"] as? String) ?? ""
-                    let address = (tip["address"] as? String) ?? ""
-                    hits.append(PlaceHit(name: name,
-                                         address: address.isEmpty ? district : "\(district) \(address)",
-                                         coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lng)))
-                }
-            }
+
+        loading = true
+        let work = DispatchWorkItem { [weak self] in
+            self?.completer.queryFragment = trimmed
+        }
+        debounce = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: work)
+    }
+
+    func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
+        loading = false
+        let hits = completer.results.prefix(30).map { c in
+            PlaceHit(name: c.title, address: c.subtitle, coordinate: nil, completion: c)
+        }
+        results = hits
+        message = hits.isEmpty ? "没搜到这个地名，换个写法试试" : nil
+    }
+
+    func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
+        loading = false
+        message = "搜索服务暂时不可用，稍后再试"
+    }
+
+    /// 联想里只有文字，点中后再去取坐标
+    func resolve(_ hit: PlaceHit, done: @escaping (CLLocationCoordinate2D, String) -> Void) {
+        if let c = hit.coordinate {
+            done(c, hit.name)
+            return
+        }
+        guard let completion = hit.completion else { return }
+
+        resolvingID = hit.id
+        let request = MKLocalSearch.Request(completion: completion)
+        let search = MKLocalSearch(request: request)
+        resolveSearch = search
+        search.start { [weak self] response, _ in
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                self.loading = false
-                if hits.isEmpty {
-                    self.message = "高德没返回结果，检查 key 是否正确"
-                } else {
-                    self.results = hits
+                self.resolvingID = nil
+                guard let item = response?.mapItems.first else {
+                    self.message = "这个地点取不到坐标，换一个试试"
+                    return
                 }
+                done(item.placemark.coordinate, item.name ?? hit.name)
             }
         }
-        amapTask?.resume()
     }
 }
 
@@ -121,7 +100,6 @@ struct AddressSearchView: View {
 
     @Environment(\.presentationMode) private var presentation
     @StateObject private var model = SearchModel()
-    @State private var showKeyField = false
 
     var body: some View {
         NavigationView {
@@ -130,8 +108,10 @@ struct AddressSearchView: View {
 
                 if model.loading {
                     HStack(spacing: 8) {
-                        ProgressView()
-                        Text("正在搜索…").font(.system(size: 12)).foregroundColor(Theme.textDim)
+                        ProgressView().scaleEffect(0.8)
+                        Text("正在联想…")
+                            .font(.system(size: 12))
+                            .foregroundColor(Theme.textDim)
                         Spacer()
                     }
                     .padding(.horizontal, 4)
@@ -151,7 +131,7 @@ struct AddressSearchView: View {
                     resultsList
                 }
 
-                keySection
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -163,6 +143,7 @@ struct AddressSearchView: View {
                     Button("关闭") { presentation.wrappedValue.dismiss() }
                 }
             }
+            .onAppear { model.configure(around: around) }
         }
         .navigationViewStyle(StackNavigationViewStyle())
     }
@@ -172,24 +153,27 @@ struct AddressSearchView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(Theme.textFaint)
-            TextField("搜地名或地址", text: $model.query)
-                .font(.system(size: 13.5))
-                .foregroundColor(Theme.text)
-                .submitLabel(.search)
-                .onSubmit { model.run(around: around) }
-                .textInputAutocapitalization(.never)
-                .disableAutocorrection(true)
-            Button {
-                model.run(around: around)
-            } label: {
-                Text("搜索")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 12)
-                    .frame(height: 28)
-                    .background(Capsule().fill(Theme.accent))
+
+            TextField("搜地名或地址", text: Binding(
+                get: { model.query },
+                set: { model.typed($0) }
+            ))
+            .font(.system(size: 13.5))
+            .foregroundColor(Theme.text)
+            .submitLabel(.search)
+            .textInputAutocapitalization(.never)
+            .disableAutocorrection(true)
+
+            if !model.query.isEmpty {
+                Button {
+                    model.typed("")
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 14))
+                        .foregroundColor(Theme.textFaint)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
         .padding(.horizontal, 12)
         .frame(height: 44)
@@ -203,7 +187,7 @@ struct AddressSearchView: View {
             Image(systemName: "mappin.and.ellipse")
                 .font(.system(size: 26, weight: .light))
                 .foregroundColor(Theme.textFaint)
-            Text("搜到地址后点一下，地图落点就移过去")
+            Text("输入一个字就开始联想，点结果直接把落点移过去")
                 .font(.system(size: 11.5))
                 .foregroundColor(Theme.textFaint)
                 .multilineTextAlignment(.center)
@@ -218,38 +202,12 @@ struct AddressSearchView: View {
             LazyVStack(spacing: 8) {
                 ForEach(model.results) { hit in
                     Button {
-                        onPick(hit.coordinate, hit.name)
-                        presentation.wrappedValue.dismiss()
-                    } label: {
-                        HStack(spacing: 10) {
-                            ZStack {
-                                Circle().fill(Theme.accent.opacity(0.10)).frame(width: 32, height: 32)
-                                Image(systemName: "mappin")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundColor(Theme.accent)
-                            }
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(hit.name)
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundColor(Theme.text)
-                                    .lineLimit(1)
-                                if !hit.address.isEmpty {
-                                    Text(hit.address)
-                                        .font(.system(size: 10.5))
-                                        .foregroundColor(Theme.textFaint)
-                                        .lineLimit(1)
-                                }
-                            }
-                            Spacer(minLength: 6)
-                            Text(String(format: "%.4f, %.4f", hit.coordinate.latitude, hit.coordinate.longitude))
-                                .font(.system(size: 9, design: .monospaced))
-                                .foregroundColor(Theme.textFaint)
+                        model.resolve(hit) { coordinate, name in
+                            onPick(coordinate, name)
+                            presentation.wrappedValue.dismiss()
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(Theme.stroke, lineWidth: 1))
+                    } label: {
+                        row(hit)
                     }
                     .buttonStyle(.plain)
                 }
@@ -257,52 +215,48 @@ struct AddressSearchView: View {
         }
     }
 
-    private var keySection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.18)) { showKeyField.toggle() }
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "key")
-                        .font(.system(size: 10, weight: .semibold))
-                    Text(model.amapKey.isEmpty ? "换成高德搜索（填 Web 服务 key）" : "高德搜索已启用")
-                        .font(.system(size: 11))
-                    Image(systemName: showKeyField ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 9, weight: .semibold))
+    private func row(_ hit: PlaceHit) -> some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Circle().fill(Theme.accent.opacity(0.10)).frame(width: 32, height: 32)
+                if model.resolvingID == hit.id {
+                    ProgressView().scaleEffect(0.6)
+                } else {
+                    Image(systemName: "mappin")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(Theme.accent)
                 }
-                .foregroundColor(Theme.accent)
             }
-            .buttonStyle(.plain)
 
-            if showKeyField {
-                HStack(spacing: 8) {
-                    TextField("高德开放平台 Web 服务 key", text: $model.amapKey)
-                        .font(.system(size: 12, design: .monospaced))
-                        .textInputAutocapitalization(.never)
-                        .disableAutocorrection(true)
-                        .padding(.horizontal, 10)
-                        .frame(height: 36)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white))
-                    Button {
-                        model.saveKey()
-                        model.run(around: around)
-                    } label: {
-                        Text("保存")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 14)
-                            .frame(height: 36)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(Theme.accentGradient))
-                    }
-                    .buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(hit.name)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(Theme.text)
+                    .lineLimit(1)
+                if !hit.address.isEmpty {
+                    Text(hit.address)
+                        .font(.system(size: 10.5))
+                        .foregroundColor(Theme.textFaint)
+                        .lineLimit(1)
                 }
-                Text("不填就用系统地图搜索（免 key，也是高德数据）")
-                    .font(.system(size: 10))
+            }
+
+            Spacer(minLength: 6)
+
+            if let c = hit.coordinate {
+                Text(String(format: "%.4f, %.4f", c.latitude, c.longitude))
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundColor(Theme.textFaint)
+            } else {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
                     .foregroundColor(Theme.textFaint)
             }
         }
-        .padding(.horizontal, 4)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .stroke(Theme.stroke, lineWidth: 1))
     }
 }
