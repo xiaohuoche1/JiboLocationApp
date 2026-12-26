@@ -12,6 +12,7 @@ struct LocateView: View {
     @State private var showInfo = false
     @State private var showSearch = false
     @State private var pulse = false
+    @State private var zoomDelta = 0
 
     private var coordText: String {
         String(format: "%.6f, %.6f", center.latitude, center.longitude)
@@ -35,16 +36,18 @@ struct LocateView: View {
 
     var body: some View {
         ZStack {
-            AppleMapView(center: center,
-                         focusToken: token,
-                         onCenterChange: { c in
-                             center = c
-                         },
-                         onLongPress: { c in
-                             center = c
-                             token += 1
-                             store.showToast("落点已移到长按位置")
-                         })
+            AMapView(focus: center,
+                     focusToken: token,
+                     zoomDelta: zoomDelta,
+                     onCenterChange: { c in
+                         center = c
+                     },
+                     onLongPress: { c in
+                         center = c
+                         token += 1
+                         store.showToast("落点已移到长按位置")
+                     },
+                     onLoadState: { _ in })
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
@@ -60,6 +63,17 @@ struct LocateView: View {
             VStack(spacing: 0) {
                 topBar
                 Spacer(minLength: 0)
+            }
+
+            // 左下：放大 / 缩小
+            VStack {
+                Spacer(minLength: 0)
+                HStack {
+                    zoomPad
+                    Spacer(minLength: 0)
+                }
+                .padding(.leading, 14)
+                .padding(.bottom, 226)
             }
 
             // 右上角：收藏 + 对准落点
@@ -81,7 +95,7 @@ struct LocateView: View {
                     bottomButtons
                 }
                 .padding(.trailing, 14)
-                .padding(.bottom, 252)
+                .padding(.bottom, 226)
             }
 
         }
@@ -226,6 +240,44 @@ struct LocateView: View {
 
     // MARK: - 右侧按钮
 
+    private var zoomPad: some View {
+        VStack(spacing: 0) {
+            Button {
+                zoomDelta += 1
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(Theme.textDim)
+                    .frame(width: 40, height: 40)
+            }
+            .buttonStyle(.plain)
+
+            Rectangle().fill(Theme.stroke).frame(width: 22, height: 1)
+
+            Button {
+                zoomDelta -= 1
+            } label: {
+                Image(systemName: "minus")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(Theme.textDim)
+                    .frame(width: 40, height: 40)
+            }
+            .buttonStyle(.plain)
+        }
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.ultraThinMaterial)
+        )
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.82))
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(Theme.stroke, lineWidth: 1)
+        )
+        .shadow(color: Theme.cardShadow, radius: 12, x: 0, y: 5)
+    }
+
     private var topButtons: some View {
         VStack(spacing: 10) {
             RoundIconButton(icon: favorited ? "star.fill" : "star",
@@ -297,10 +349,6 @@ struct LocateView: View {
             }
             .buttonStyle(.plain)
 
-            Text("拖动地图或长按地图选点，坐标会跟着变")
-                .font(.system(size: 10))
-                .foregroundColor(Theme.textFaint)
-                .frame(maxWidth: .infinity, alignment: .center)
         }
         .padding(16)
         .background(Theme.floatingFill)

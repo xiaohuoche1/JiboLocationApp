@@ -138,6 +138,11 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    func gestureRecognizer(_ g: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        true
+    }
+
     // MARK: 对外
 
     func setCenter(_ c: CLLocationCoordinate2D, animated: Bool) {
@@ -153,6 +158,21 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
     func setScale(_ s: CGFloat) {
         scale = min(maxScale, max(minScale, s))
         setNeedsLayout()
+    }
+
+    /// 按倍率缩放（以屏幕中心为锚点）
+    func zoom(by factor: CGFloat, animated: Bool) {
+        let target = min(maxScale, max(minScale, scale * factor))
+        guard abs(target - scale) > 0.0001 else { return }
+        scale = target
+        if animated {
+            UIView.animate(withDuration: 0.24, delay: 0, options: [.curveEaseOut]) {
+                self.layoutIfNeeded()
+            }
+        } else {
+            setNeedsLayout()
+        }
+        onCenterChange?(currentCoordinate)
     }
 
     // MARK: 手势
@@ -292,12 +312,14 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
 struct AMapView: UIViewRepresentable {
     var focus: CLLocationCoordinate2D
     var focusToken: Int
+    var zoomDelta: Int
     var onCenterChange: (CLLocationCoordinate2D) -> Void
     var onLongPress: (CLLocationCoordinate2D) -> Void
     var onLoadState: (Bool) -> Void
 
     final class Coordinator {
         var token = -1
+        var zoom = 0
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -306,6 +328,7 @@ struct AMapView: UIViewRepresentable {
         let view = AMapTileUIView()
         view.setCenter(focus, animated: false)
         context.coordinator.token = focusToken
+        context.coordinator.zoom = zoomDelta
         view.onCenterChange = onCenterChange
         view.onLongPress = onLongPress
         view.onLoadState = onLoadState
@@ -316,6 +339,11 @@ struct AMapView: UIViewRepresentable {
         if context.coordinator.token != focusToken {
             context.coordinator.token = focusToken
             uiView.setCenter(focus, animated: true)
+        }
+        if context.coordinator.zoom != zoomDelta {
+            let step = zoomDelta - context.coordinator.zoom
+            context.coordinator.zoom = zoomDelta
+            uiView.zoom(by: pow(1.6, CGFloat(step)), animated: true)
         }
     }
 }
@@ -357,42 +385,66 @@ final class HeadingReader: NSObject, ObservableObject, CLLocationManagerDelegate
 struct CompassBadge: View {
     @ObservedObject var heading: HeadingReader
 
-    private var text: String {
-        let d = Int(heading.degrees.rounded())
-        let dirs = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"]
-        let idx = Int((Double(d) / 45.0).rounded()) % 8
-        return heading.available ? "\(dirs[idx]) \(d)°" : "指南针不可用"
-    }
+    private var trimmed: Double { heading.degrees.truncatingRemainder(dividingBy: 360) }
 
     var body: some View {
-        VStack(spacing: 2) {
+        ZStack {
+            // 玻璃底
+            Circle().fill(.ultraThinMaterial)
+            Circle().fill(Color.white.opacity(0.62))
+            Circle().strokeBorder(Color.white.opacity(0.95), lineWidth: 1.2)
+            Circle().strokeBorder(Theme.stroke, lineWidth: 1)
+
+            // 刻度盘 + N，随朝向转
             ZStack {
-                Circle()
-                    .fill(Color.white)
-                    .frame(width: 40, height: 40)
-                    .shadow(color: Theme.cardShadow, radius: 10, x: 0, y: 4)
-
-                Circle()
-                    .stroke(Theme.stroke, lineWidth: 1)
-                    .frame(width: 40, height: 40)
-
-                // 红针朝北
-                ZStack {
+                ForEach(0..<36) { i in
+                    let major = i % 9 == 0
                     Capsule()
-                        .fill(Theme.accent)
-                        .frame(width: 3, height: 9)
-                        .offset(y: -8)
-                    Capsule()
-                        .fill(Theme.textFaint)
-                        .frame(width: 3, height: 9)
-                        .offset(y: 8)
+                        .fill(major ? Theme.text.opacity(0.34) : Theme.textFaint.opacity(0.28))
+                        .frame(width: major ? 1.6 : 1, height: major ? 6 : 3.2)
+                        .offset(y: -15)
+                        .rotationEffect(.degrees(Double(i) * 10))
                 }
-                .rotationEffect(.degrees(-heading.degrees))
 
-                Circle()
-                    .fill(Theme.text)
-                    .frame(width: 4, height: 4)
+                Text("N")
+                    .font(.system(size: 8.5, weight: .heavy))
+                    .foregroundColor(Theme.accent)
+                    .offset(y: -25.5)
             }
+            .rotationEffect(.degrees(-trimmed))
+
+            // 中心指针（红指北 / 灰指南）
+            ZStack {
+                Circle().fill(Theme.accent).frame(width: 4.2, height: 4.2)
+                Capsule()
+                    .fill(Theme.accent)
+                    .frame(width: 2.6, height: 8)
+                    .offset(y: -5.4)
+                Capsule()
+                    .fill(Theme.textFaint.opacity(0.65))
+                    .frame(width: 2.6, height: 6)
+                    .offset(y: 4.6)
+            }
+            .rotationEffect(.degrees(-trimmed))
+
+            // 顶部固定指示角
+            Triangle()
+                .fill(Theme.accent)
+                .frame(width: 6, height: 5)
+                .offset(y: -26)
         }
+        .frame(width: 48, height: 48)
+        .shadow(color: Theme.cardShadow, radius: 12, x: 0, y: 5)
+    }
+}
+
+struct Triangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.closeSubpath()
+        return p
     }
 }

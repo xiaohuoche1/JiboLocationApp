@@ -347,7 +347,8 @@ def page_locate():
         circle(d, 354, 69, 1.8, fill=C_TEXT)
     semi(img, needle)
 
-    # 中心落点
+    # 中心落点（脉冲光环）
+    semi(img, lambda d: circle(d, 195, 388, 34, fill=C_ACCENT + (26,)))
     semi(img, lambda d: circle(d, 195, 388, 15, fill=(255, 255, 255, 255)))
     semi(img, lambda d: circle(d, 195, 388, 9, fill=C_ACCENT + (255,)))
     semi(img, lambda d: circle(d, 195, 388, 3, fill=(255, 255, 255, 255)))
