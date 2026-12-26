@@ -294,13 +294,21 @@ struct LocateView: View {
             RoundIconButton(icon: "magnifyingglass", size: 44) {
                 showSearch = true
             }
-            RoundIconButton(icon: "location.fill", size: 44, tint: .white, background: Theme.accent) {
-                store.suspendSimulationForRealFix()
-                locator.shiftToGCJ = store.chinaShift
-                locator.request()
-                // 先把视野收到 3 公里，取到真实坐标后再居中对齐
-                fitToken += 1
-                if locator.denied { store.showToast("未获得定位权限，请在系统设置里打开") }
+            ZStack {
+                RoundIconButton(icon: "location.fill", size: 44, tint: .white, background: Theme.accent) {
+                    store.suspendSimulationForRealFix()
+                    locator.shiftToGCJ = store.chinaShift
+                    locator.request()
+                    // 先把视野收到 3 公里，取到真实坐标后再居中对齐
+                    fitToken += 1
+                    if locator.denied { store.showToast("未获得定位权限，请在系统设置里打开") }
+                }
+                if locator.busy {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                        .scaleEffect(0.8)
+                        .allowsHitTesting(false)
+                }
             }
         }
     }

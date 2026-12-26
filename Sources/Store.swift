@@ -315,6 +315,7 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
     var shiftToGCJ = true
     private let manager = CLLocationManager()
     private var best: CLLocation?
+    private var startedAt = Date()
     private var settleTimer: Timer?
 
     override init() {
@@ -342,10 +343,11 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// 连采几秒，取最准的一条，避免一上来拿到的是缓存粗点
     private func begin() {
         best = nil
+        startedAt = Date()
         busy = true
         manager.startUpdatingLocation()
         settleTimer?.invalidate()
-        settleTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
+        settleTimer = Timer.scheduledTimer(withTimeInterval: 3.2, repeats: false) { [weak self] _ in
             self?.finish()
         }
     }
@@ -375,6 +377,11 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         let now = Date()
+        // 第一条可用点先甩出去，地图立刻过去，精修在后面继续
+        if coordinate == nil, let first = locations.last(where: { now.timeIntervalSince($0.timestamp) < 12 && $0.horizontalAccuracy > 0 && $0.horizontalAccuracy < 200 }) {
+            coordinate = shiftToGCJ ? ChinaCoord.gcj(first.coordinate) : first.coordinate
+            accuracy = first.horizontalAccuracy
+        }
         for location in locations {
             let fresh = now.timeIntervalSince(location.timestamp) < 12
             let usable = location.horizontalAccuracy > 0 && location.horizontalAccuracy < 300
@@ -384,9 +391,10 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
             }
         }
 
-        // 已经够准（<=12m）就不等满 5 秒
-        if let b = best, b.horizontalAccuracy <= 12 {
-            finish()
+        // 够准就马上收：12m 内直接结束，采了一会儿 35m 内也不再等
+        if let b = best {
+            if b.horizontalAccuracy <= 12 { finish(); return }
+            if now.timeIntervalSince(startedAt) > 1.0 && b.horizontalAccuracy <= 35 { finish(); return }
         }
     }
 

@@ -17,7 +17,7 @@ final class TileLoader {
         let cfg = URLSessionConfiguration.default
         cfg.requestCachePolicy = .returnCacheDataElseLoad
         cfg.timeoutIntervalForRequest = 12
-        cfg.httpMaximumConnectionsPerHost = 6
+        cfg.httpMaximumConnectionsPerHost = 10
         session = URLSession(configuration: cfg)
         cache.countLimit = 420
     }
