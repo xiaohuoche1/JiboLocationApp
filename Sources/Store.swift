@@ -217,6 +217,22 @@ final class Store: ObservableObject {
         records.contains { abs($0.lat - lat) < 1e-6 && abs($0.lng - lng) < 1e-6 }
     }
 
+    /// 取真实位置前先暂停模拟，不然本 App 拿到的也是假坐标
+    private var simSuspended = false
+
+    func suspendSimulationForRealFix() {
+        guard simActive else { return }
+        JiboLocSimStop()
+        simActive = false
+        simSuspended = true
+    }
+
+    func resumeSimulationIfNeeded() {
+        guard simSuspended else { return }
+        simSuspended = false
+        syncLocationSimulation(force: true)
+    }
+
     /// 点记录：不同坐标→切换过去；同一个坐标且已开启→关掉
     func toggleRecord(_ entry: RecordEntry) {
         let same = abs(entry.lat - latitude) < 1e-7 && abs(entry.lng - longitude) < 1e-7
@@ -275,15 +291,20 @@ final class Store: ObservableObject {
 /// 只用来给「定位」按钮取一次真实坐标
 final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var coordinate: CLLocationCoordinate2D?
+    @Published var accuracy: Double?
     @Published var denied = false
+    @Published var busy = false
 
     private let manager = CLLocationManager()
+    private var best: CLLocation?
+    private var settleTimer: Timer?
 
     override init() {
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         manager.distanceFilter = kCLDistanceFilterNone
+        manager.pausesLocationUpdatesAutomatically = false
     }
 
     func request() {
@@ -294,29 +315,67 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
             if #available(iOS 14.0, *) {
                 manager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: "PreciseLocation")
             }
-            manager.requestLocation()
+            begin()
         default:
             denied = true
+        }
+    }
+
+    /// 连采几秒，取最准的一条，避免一上来拿到的是缓存粗点
+    private func begin() {
+        best = nil
+        busy = true
+        manager.startUpdatingLocation()
+        settleTimer?.invalidate()
+        settleTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
+            self?.finish()
+        }
+    }
+
+    private func finish() {
+        settleTimer?.invalidate()
+        settleTimer = nil
+        manager.stopUpdatingLocation()
+        busy = false
+        if let b = best {
+            coordinate = b.coordinate
+            accuracy = b.horizontalAccuracy
         }
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         switch manager.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways:
-            manager.requestLocation()
+            begin()
         case .denied, .restricted:
             denied = true
+            busy = false
         default:
             break
         }
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        // 取时间最新的一条，避免拿到缓存里几十公里外的旧点
-        let newest = locations.max { $0.timestamp < $1.timestamp }
-        guard let location = newest else { return }
-        coordinate = location.coordinate
+        let now = Date()
+        for location in locations {
+            let fresh = now.timeIntervalSince(location.timestamp) < 12
+            let usable = location.horizontalAccuracy > 0 && location.horizontalAccuracy < 300
+            guard fresh, usable else { continue }
+            if best == nil || location.horizontalAccuracy < (best?.horizontalAccuracy ?? .greatestFiniteMagnitude) {
+                best = location
+            }
+        }
+
+        // 已经够准（<=12m）就不等满 5 秒
+        if let b = best, b.horizontalAccuracy <= 12 {
+            finish()
+        }
     }
 
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        if (error as NSError).code == CLError.denied.rawValue {
+            denied = true
+        }
+        finish()
+    }
 }

@@ -119,6 +119,10 @@ struct LocateView: View {
         .onChange(of: locator.coordinate?.latitude ?? 0) { value in
             guard value != 0, let c = locator.coordinate else { return }
             focus(on: c, animated: true)
+            if let acc = locator.accuracy {
+                store.showToast(String(format: "当前定位 · 误差约 %.0f 米", acc))
+            }
+            store.resumeSimulationIfNeeded()
         }
         .alert(isPresented: $showInfo) {
             Alert(title: Text("怎么用"),
@@ -300,6 +304,7 @@ struct LocateView: View {
                 showSearch = true
             }
             RoundIconButton(icon: "location.fill", size: 44, tint: .white, background: Theme.accent) {
+                store.suspendSimulationForRealFix()
                 locator.request()
                 if locator.denied { store.showToast("未获得定位权限，请在系统设置里打开") }
             }
