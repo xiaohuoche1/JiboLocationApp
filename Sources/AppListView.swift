@@ -7,7 +7,7 @@ struct AppListView: View {
     @State private var filter = Filter.all
     @State private var includeSystem = false
 
-    enum Filter { case all, selected, favorite }
+    enum Filter: Equatable { case all, selected, favorite }
 
     private var source: [InstalledApp] {
         includeSystem ? store.installedApps : store.userApps
