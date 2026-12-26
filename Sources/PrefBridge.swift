@@ -39,11 +39,18 @@ enum PrefBridge {
 
         UserDefaults.standard.set(value, forKey: key)
 
-        let echo: AnyObject? = CFPreferencesCopyAppValue(key as CFString, domain as CFString)
-        if echo == nil {
-            writePlistFallback(key: key, value: value)
-        }
+        // 冗余落一份到全局偏好路径：注入端（tweak）按这个文件读，绕开 cfprefsd 的容器重定向
+        writePlistFallback(key: key, value: value)
         post()
+    }
+
+    /// 自检：全局 plist 里能不能读到这份坐标（注入端读的就是它）
+    static func verify(lat: Double, lng: Double) -> Bool {
+        let url = URL(fileURLWithPath: plistPath)
+        guard let dict = NSDictionary(contentsOf: url) as? [String: Any],
+              let savedLat = dict[Key.lat] as? Double,
+              let savedLng = dict[Key.lng] as? Double else { return false }
+        return abs(savedLat - lat) < 1e-6 && abs(savedLng - lng) < 1e-6
     }
 
     /// 无沙盒权限时的兜底：直接落 plist 文件

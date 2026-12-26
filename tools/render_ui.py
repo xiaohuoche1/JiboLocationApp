@@ -328,6 +328,19 @@ def page_locate():
     semi(img, lambda d: text(d, (195 - wlab / 2 + 24, 69), label, 13, C_TEXT, "bold", anchor="lm"))
     round_button(img, 357, 69, 19, "info", tint=C_ACCENT)
 
+    # 指南针
+    shadow(img, (334, 96, 374, 136), 20, blur=10, alpha=22, dy=4)
+    semi(img, lambda d: circle(d, 354, 116, 20, fill=(255, 255, 255, 255)))
+    semi(img, lambda d: circle(d, 354, 116, 20, outline=C_LINE + (255,), width=0.8))
+
+    def needle(d):
+        d.polygon([(px(354), px(105)), (px(357), px(116)), (px(354), px(113)), (px(351), px(116))],
+                  fill=C_ACCENT)
+        d.polygon([(px(354), px(127)), (px(357), px(116)), (px(354), px(119)), (px(351), px(116))],
+                  fill=C_FAINT)
+        circle(d, 354, 116, 1.8, fill=C_TEXT)
+    semi(img, needle)
+
     # 中心落点
     semi(img, lambda d: circle(d, 195, 388, 15, fill=(255, 255, 255, 255)))
     semi(img, lambda d: circle(d, 195, 388, 9, fill=C_ACCENT + (255,)))
@@ -346,13 +359,14 @@ def page_locate():
     # 底部面板
     text(ImageDraw.Draw(img), (26, 612), "落点坐标", 11, C_FAINT, "reg")
     semi(img, lambda d: text(d, (26, 626), coord, 16, C_TEXT, "mono"))
-    chip = "手动输入"
+    chip = "搜索地址"
     wch = tw(chip, 11.5) + 34
     capsule(img, (352 - wch, 618, 352, 644), fill=C_ACCENT + (26,))
-    def kbd(d):
-        d.rounded_rectangle([px(352 - wch + 9), px(624), px(352 - wch + 21), px(632)],
-                            radius=px(2), outline=C_ACCENT, width=px(1.2))
-    semi(img, kbd)
+    def mag(d):
+        cx, cy = 352 - wch + 15, 631
+        d.ellipse([px(cx - 4), px(cy - 4), px(cx + 4), px(cy + 4)], outline=C_ACCENT, width=px(1.3))
+        d.line([px(cx + 3), px(cy + 3), px(cx + 6), px(cy + 6)], fill=C_ACCENT, width=px(1.3))
+    semi(img, mag)
     semi(img, lambda d: text(d, (352 - wch + 25, 631), chip, 11.5, C_ACCENT, "reg", anchor="lm"))
     hline(img, 26, 660, 352)
 

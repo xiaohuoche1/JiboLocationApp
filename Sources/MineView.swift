@@ -3,6 +3,10 @@ import SwiftUI
 struct MineView: View {
     @EnvironmentObject private var store: Store
 
+    private var writeOK: Bool {
+        PrefBridge.verify(lat: store.latitude, lng: store.longitude)
+    }
+
     private var version: String {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
     }
@@ -105,16 +109,28 @@ struct MineView: View {
                     }
                 }
 
-                Text(store.mode == .selected && store.enabledCount == 0
-                     ? "当前为指定应用，但还没勾选任何应用 —— 去「应用选择」挑一个"
-                     : "切换后立即写入配置，已打开的应用会在下次启动或收到通知时重载")
-                    .font(.system(size: 10.5))
-                    .foregroundColor(store.mode == .selected && store.enabledCount == 0
-                                     ? Theme.warn : Theme.textFaint)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 14)
-                    .padding(.top, 8)
-                    .padding(.bottom, 14)
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 5) {
+                        Image(systemName: writeOK ? "checkmark.seal.fill" : "exclamationmark.circle.fill")
+                            .font(.system(size: 10))
+                            .foregroundColor(writeOK ? Theme.accent : Theme.warn)
+                        Text(writeOK
+                             ? "配置已写入 local.jibo.location"
+                             : "还没写入坐标，先回地图点「保存并应用」")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundColor(writeOK ? Theme.textDim : Theme.warn)
+                    }
+
+                    Text(store.mode == .selected && store.enabledCount == 0
+                         ? "当前为指定应用，但还没勾选任何应用 —— 去「应用选择」挑一个"
+                         : "改到其它 App 的定位，靠注入端（tweak）读这份配置回传坐标；本 App 只负责写")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(Theme.textFaint)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+                .padding(.bottom, 14)
             }
         }
     }
