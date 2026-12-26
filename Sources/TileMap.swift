@@ -19,7 +19,7 @@ final class TileLoader {
         cfg.timeoutIntervalForRequest = 12
         cfg.httpMaximumConnectionsPerHost = 6
         session = URLSession(configuration: cfg)
-        cache.countLimit = 220
+        cache.countLimit = 420
     }
 
     static func key(_ z: Int, _ x: Int, _ y: Int) -> String { "\(z)_\(x)_\(y)" }
@@ -51,7 +51,10 @@ final class TileLoader {
 
         let task = session.dataTask(with: url) { [weak self] data, _, _ in
             var image: UIImage?
-            if let data = data, let img = UIImage(data: data) { image = img }
+            if let data = data, let img = UIImage(data: data) {
+                // 先解码，避免落在主线程首次绘制时卡一下
+                image = img.preparingForDisplay() ?? img
+            }
             if let img = image {
                 self?.cache.setObject(img, forKey: key as NSString)
             }
@@ -137,6 +140,10 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         pinch.delegate = self
         addGestureRecognizer(pinch)
 
+        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        addGestureRecognizer(doubleTap)
+
         let press = UILongPressGestureRecognizer(target: self, action: #selector(handlePress(_:)))
         press.minimumPressDuration = 0.45
         press.allowableMovement = 12
@@ -210,33 +217,106 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
 
     // MARK: 手势
 
+    /// 拖动时只做图层位移，不重排瓦片，松手/位移够大时才重排，避免掉帧
     @objc private func handlePan(_ g: UIPanGestureRecognizer) {
-        let t = g.translation(in: self)
         switch g.state {
-        case .began:
-            panStart = centerWorld
         case .changed:
-            var p = CGPoint(x: panStart.x - t.x / scale, y: panStart.y - t.y / scale)
-            p.y = min(CGFloat(kWorldSize) - 1, max(1, p.y))
-            var wrapped = p.x.truncatingRemainder(dividingBy: CGFloat(kWorldSize))
-            if wrapped < 0 { wrapped += CGFloat(kWorldSize) }
-            p.x = wrapped
-            centerWorld = p
-            setNeedsLayout()
+            let t = g.translation(in: self)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.sublayerTransform = CATransform3DMakeTranslation(t.x, t.y, 0)
+            CATransaction.commit()
+            if hypot(t.x, t.y) > 150 {
+                applyPan(t)
+                g.setTranslation(.zero, in: self)
+            }
         case .ended, .cancelled, .failed:
+            let t = g.translation(in: self)
+            if abs(t.x) > 0.5 || abs(t.y) > 0.5 { applyPan(t) }
+            resetPreview()
+            setNeedsLayout()
+            layoutIfNeeded()
             onCenterChange?(currentCoordinate)
         default:
             break
         }
     }
 
-    @objc private func handlePinch(_ g: UIPinchGestureRecognizer) {
-        scale = min(maxScale, max(minScale, scale * g.scale))
-        g.scale = 1
+    private func applyPan(_ t: CGPoint) {
+        var p = CGPoint(x: centerWorld.x - t.x / scale, y: centerWorld.y - t.y / scale)
+        p.y = min(CGFloat(kWorldSize) - 1, max(1, p.y))
+        var wrapped = p.x.truncatingRemainder(dividingBy: CGFloat(kWorldSize))
+        if wrapped < 0 { wrapped += CGFloat(kWorldSize) }
+        p.x = wrapped
+        centerWorld = p
+        resetPreview()
         setNeedsLayout()
-        if g.state == .ended || g.state == .cancelled {
-            onCenterChange?(currentCoordinate)
+        layoutIfNeeded()
+    }
+
+    private func resetPreview() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.sublayerTransform = CATransform3DIdentity
+        CATransaction.commit()
+    }
+
+    /// 双指缩放同样先预览、松手再按新比例重排
+    private var pinchAnchor: CGPoint = .zero
+    private var pinchBaseScale: CGFloat = 1
+
+    @objc private func handlePinch(_ g: UIPinchGestureRecognizer) {
+        switch g.state {
+        case .began:
+            pinchAnchor = g.location(in: self)
+            pinchBaseScale = scale
+        case .changed:
+            let s = min(maxScale, max(minScale, pinchBaseScale * g.scale)) / pinchBaseScale
+            let a = pinchAnchor
+            let t = CATransform3DConcat(CATransform3DMakeTranslation(a.x, a.y, 0),
+                     CATransform3DConcat(CATransform3DMakeScale(s, s, 1),
+                                         CATransform3DMakeTranslation(-a.x, -a.y, 0)))
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.sublayerTransform = t
+            CATransaction.commit()
+        case .ended, .cancelled, .failed:
+            commitPinch(anchor: pinchAnchor,
+                        newScale: min(maxScale, max(minScale, pinchBaseScale * g.scale)))
+        default:
+            break
         }
+    }
+
+    private func commitPinch(anchor: CGPoint, newScale: CGFloat) {
+        guard bounds.width > 1 else { return }
+        let worldX = centerWorld.x + (anchor.x - bounds.midX) / scale
+        let worldY = centerWorld.y + (anchor.y - bounds.midY) / scale
+        scale = newScale
+        centerWorld = CGPoint(x: worldX - (anchor.x - bounds.midX) / newScale,
+                              y: worldY - (anchor.y - bounds.midY) / newScale)
+        resetPreview()
+        setNeedsLayout()
+        layoutIfNeeded()
+        onCenterChange?(currentCoordinate)
+    }
+
+    /// 双击地图：以点按位置为中心放大一倍
+    @objc private func handleDoubleTap(_ g: UITapGestureRecognizer) {
+        guard bounds.width > 1 else { return }
+        let a = g.location(in: self)
+        let newScale = min(maxScale, scale * 2)
+        guard newScale > scale else { return }
+        let worldX = centerWorld.x + (a.x - bounds.midX) / scale
+        let worldY = centerWorld.y + (a.y - bounds.midY) / scale
+        scale = newScale
+        centerWorld = CGPoint(x: worldX - (a.x - bounds.midX) / newScale,
+                              y: worldY - (a.y - bounds.midY) / newScale)
+        setNeedsLayout()
+        UIView.animate(withDuration: 0.24, delay: 0, options: [.curveEaseOut]) {
+            self.layoutIfNeeded()
+        }
+        onCenterChange?(currentCoordinate)
     }
 
     @objc private func handlePress(_ g: UILongPressGestureRecognizer) {
