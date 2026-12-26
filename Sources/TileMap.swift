@@ -172,12 +172,14 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         let target = min(maxScale, max(minScale, scale * factor))
         guard abs(target - scale) > 0.0001 else { return }
         scale = target
+        // 必须先标脏，layoutIfNeeded 才会真的重排；否则点了没反应
+        setNeedsLayout()
         if animated {
-            UIView.animate(withDuration: 0.24, delay: 0, options: [.curveEaseOut]) {
+            UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseOut]) {
                 self.layoutIfNeeded()
             }
         } else {
-            setNeedsLayout()
+            layoutIfNeeded()
         }
         onCenterChange?(currentCoordinate)
     }
@@ -350,7 +352,7 @@ struct AMapView: UIViewRepresentable {
         if context.coordinator.zoom != zoomDelta {
             let step = zoomDelta - context.coordinator.zoom
             context.coordinator.zoom = zoomDelta
-            uiView.zoom(by: pow(1.6, CGFloat(step)), animated: true)
+            uiView.zoom(by: pow(1.8, CGFloat(step)), animated: true)
         }
     }
 }

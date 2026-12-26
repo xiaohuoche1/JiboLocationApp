@@ -249,7 +249,7 @@ struct LocateView: View {
     private var zoomPad: some View {
         VStack(spacing: 0) {
             Button {
-                zoomDelta += 1
+                withAnimation(nil) { zoomDelta += 1 }
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 15, weight: .bold))
@@ -261,7 +261,7 @@ struct LocateView: View {
             Rectangle().fill(Theme.stroke).frame(width: 22, height: 1)
 
             Button {
-                zoomDelta -= 1
+                withAnimation(nil) { zoomDelta -= 1 }
             } label: {
                 Image(systemName: "minus")
                     .font(.system(size: 15, weight: .bold))
