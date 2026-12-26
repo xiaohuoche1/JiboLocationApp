@@ -28,6 +28,7 @@ struct MineView: View {
                 brandCard
                 developerCard
                 modeCard
+                shiftCard
 
             }
             .padding(.horizontal, 16)
@@ -35,6 +36,45 @@ struct MineView: View {
             .padding(.bottom, 96)
         }
         .background(Theme.bg.ignoresSafeArea())
+    }
+
+    private var shiftCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "globe.asia.australia.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Theme.accent)
+                Text("国内坐标校正")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Theme.text)
+                Spacer(minLength: 0)
+                Toggle("", isOn: Binding(
+                    get: { store.chinaShift },
+                    set: { store.chinaShift = $0 }
+                ))
+                .labelsHidden()
+                .toggleStyle(SwitchToggleStyle(tint: Theme.accent))
+            }
+            Text("系统定位给的是国际坐标（WGS-84），高德底图是国内加密坐标（GCJ-02），不换算会偏三五百米。默认开启；若发现位置反而偏了，关掉即可。")
+                .font(.system(size: 12))
+                .foregroundColor(Theme.textFaint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.ultraThinMaterial)
+        )
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.white.opacity(0.66))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.glassStroke, lineWidth: 1)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.stroke, lineWidth: 0.7)
+        )
+        .shadow(color: Theme.cardShadow, radius: 14, x: 0, y: 6)
     }
 
     private var brandCard: some View {

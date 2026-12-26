@@ -291,6 +291,7 @@ struct LocateView: View {
             }
             RoundIconButton(icon: "location.fill", size: 44, tint: .white, background: Theme.accent) {
                 store.suspendSimulationForRealFix()
+                locator.shiftToGCJ = store.chinaShift
                 locator.request()
                 if locator.denied { store.showToast("未获得定位权限，请在系统设置里打开") }
             }

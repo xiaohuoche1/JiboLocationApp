@@ -41,6 +41,14 @@ final class Store: ObservableObject {
         didSet { UserDefaults.standard.set(Array(favorites), forKey: "JiboLocation.Favorites") }
     }
 
+    /// 国内坐标系校正：系统定位是 WGS-84，高德瓦片是 GCJ-02，默认开启
+    @Published var chinaShift: Bool {
+        didSet {
+            UserDefaults.standard.set(chinaShift, forKey: "JiboLocation.ChinaShift")
+            syncLocationSimulation(force: true)
+        }
+    }
+
     /// 手机里扫到的真实应用
     @Published var installedApps: [InstalledApp] = []
     @Published var scanning = false
@@ -64,6 +72,11 @@ final class Store: ObservableObject {
         enabledIDs = Set(s.apps)
         records = PrefBridge.loadRecords()
         favorites = Set(UserDefaults.standard.stringArray(forKey: "JiboLocation.Favorites") ?? [])
+        if UserDefaults.standard.object(forKey: "JiboLocation.ChinaShift") == nil {
+            chinaShift = true
+        } else {
+            chinaShift = UserDefaults.standard.bool(forKey: "JiboLocation.ChinaShift")
+        }
         if active { syncLocationSimulation(force: true) }
     }
 
@@ -71,12 +84,15 @@ final class Store: ObservableObject {
 
     /// 把「开关 + 坐标」推给 locationd：active 时接管，否则停掉
     func syncLocationSimulation(force: Bool = false) {
-        let signature = active ? String(format: "%d|%.7f|%.7f", 1, latitude, longitude) : "off"
+        let signature = active ? String(format: "%d|%.7f|%.7f|%d", 1, latitude, longitude, chinaShift ? 1 : 0) : "off"
         if !force && signature == simSignature { return }
         simSignature = signature
 
         if active {
-            let ok = JiboLocSimStart(latitude, longitude)
+            // 系统模拟走 WGS-84，落点是高德瓦片上的 GCJ-02，这里换回去
+            let target = chinaShift ? ChinaCoord.wgs(CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+                                    : CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+            let ok = JiboLocSimStart(target.latitude, target.longitude)
             simActive = ok
         } else {
             JiboLocSimStop()
@@ -295,6 +311,8 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var denied = false
     @Published var busy = false
 
+    /// 取到的原始定位是 WGS-84，转成 GCJ-02 才能对得上高德瓦片
+    var shiftToGCJ = true
     private let manager = CLLocationManager()
     private var best: CLLocation?
     private var settleTimer: Timer?
@@ -338,7 +356,7 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
         manager.stopUpdatingLocation()
         busy = false
         if let b = best {
-            coordinate = b.coordinate
+            coordinate = shiftToGCJ ? ChinaCoord.gcj(b.coordinate) : b.coordinate
             accuracy = b.horizontalAccuracy
         }
     }
