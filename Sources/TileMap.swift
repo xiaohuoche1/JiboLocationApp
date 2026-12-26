@@ -44,9 +44,7 @@ final class TileLoader {
         inFlight.insert(key)
         lock.unlock()
 
-        let host = "webrd0\(abs(x + y) % 4 + 1).is.autonavi.com"
-        guard let url = URL(string:
-            "https://\(host)/appmaptile?lang=zh_cn&size=1&scl=2&style=8&x=\(x)&y=\(y)&z=\(z)") else {
+        guard let url = Self.tileURL(z: z, x: x, y: y) else {
             finish(key, nil, done)
             return
         }
@@ -60,6 +58,15 @@ final class TileLoader {
             self?.finish(key, image, done)
         }
         task.resume()
+    }
+
+    /// 高德没有低层级全球图（z≤6 返回空白），缩到看全球时改用浅灰世界底图
+    static func tileURL(z: Int, x: Int, y: Int) -> URL? {
+        if z <= 6 {
+            return URL(string: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/\(z)/\(y)/\(x)")
+        }
+        let host = "webrd0\(abs(x + y) % 4 + 1).is.autonavi.com"
+        return URL(string: "https://\(host)/appmaptile?lang=zh_cn&size=1&scl=2&style=8&x=\(x)&y=\(y)&z=\(z)")
     }
 
     private func finish(_ key: String, _ image: UIImage?, _ done: @escaping (UIImage?) -> Void) {
@@ -118,7 +125,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
 
     init() {
         super.init(frame: .zero)
-        backgroundColor = UIColor(red: 0.96, green: 0.95, blue: 0.93, alpha: 1)
+        backgroundColor = UIColor(red: 0.925, green: 0.925, blue: 0.933, alpha: 1)
         clipsToBounds = true
         isMultipleTouchEnabled = true
 
@@ -280,7 +287,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         v.layer.minificationFilter = .trilinear
         v.layer.allowsEdgeAntialiasing = true
         v.layer.shouldRasterize = false
-        v.backgroundColor = UIColor(red: 0.955, green: 0.945, blue: 0.915, alpha: 1)
+        v.backgroundColor = UIColor(red: 0.925, green: 0.925, blue: 0.933, alpha: 1)
         v.isUserInteractionEnabled = false
         addSubview(v)
         tileViews[key] = v
