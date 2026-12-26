@@ -13,6 +13,8 @@ struct LocateView: View {
     @State private var showSearch = false
     @State private var pulse = false
     @State private var zoomDelta = 0
+    /// 每次「当前定位」加一，触发放大到约 3 公里视野
+    @State private var fitToken = 0
 
     private var coordText: String {
         String(format: "%.6f, %.6f", center.latitude, center.longitude)
@@ -35,6 +37,8 @@ struct LocateView: View {
             AMapView(focus: center,
                      focusToken: token,
                      zoomDelta: zoomDelta,
+                     fitMeters: 3000,
+                     fitToken: fitToken,
                      onCenterChange: { c in
                          center = c
                      },
@@ -104,6 +108,7 @@ struct LocateView: View {
         .onChange(of: locator.coordinate?.latitude ?? 0) { value in
             guard value != 0, let c = locator.coordinate else { return }
             focus(on: c, animated: true)
+            fitToken += 1
             if let acc = locator.accuracy {
                 store.showToast(String(format: "当前定位 · 误差约 %.0f 米", acc))
             }
@@ -293,6 +298,8 @@ struct LocateView: View {
                 store.suspendSimulationForRealFix()
                 locator.shiftToGCJ = store.chinaShift
                 locator.request()
+                // 先把视野收到 3 公里，取到真实坐标后再居中对齐
+                fitToken += 1
                 if locator.denied { store.showToast("未获得定位权限，请在系统设置里打开") }
             }
         }

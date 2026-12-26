@@ -152,6 +152,30 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
 
     // MARK: 对外
 
+    /// 每世界像素对应多少米（与缩放无关，只跟纬度有关）
+    static func metersPerWorldPixel(_ latitude: Double) -> Double {
+        156543.03392 * cos(latitude * .pi / 180) / Double(1 << zBase)
+    }
+
+    /// 让屏幕横向正好覆盖 meters 米
+    func zoom(toMeters meters: CGFloat, latitude: Double, animated: Bool = true) {
+        guard bounds.width > 1, meters > 1 else { return }
+        let perPixel = CGFloat(Self.metersPerWorldPixel(latitude))
+        let worldWidth = meters / perPixel
+        let target = min(maxScale, max(minScale, bounds.width / worldWidth))
+        guard abs(target - scale) > 1e-9 else { return }
+        scale = target
+        setNeedsLayout()
+        if animated {
+            UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut]) {
+                self.layoutIfNeeded()
+            }
+        } else {
+            layoutIfNeeded()
+        }
+        onCenterChange?(currentCoordinate)
+    }
+
     func setCenter(_ c: CLLocationCoordinate2D, animated: Bool) {
         centerWorld = Self.worldPoint(c)
         setNeedsLayout()
@@ -322,6 +346,8 @@ struct AMapView: UIViewRepresentable {
     var focus: CLLocationCoordinate2D
     var focusToken: Int
     var zoomDelta: Int
+    var fitMeters: CGFloat
+    var fitToken: Int
     var onCenterChange: (CLLocationCoordinate2D) -> Void
     var onLongPress: (CLLocationCoordinate2D) -> Void
     var onLoadState: (Bool) -> Void
@@ -329,6 +355,7 @@ struct AMapView: UIViewRepresentable {
     final class Coordinator {
         var token = -1
         var zoom = 0
+        var fit = -1
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -338,6 +365,7 @@ struct AMapView: UIViewRepresentable {
         view.setCenter(focus, animated: false)
         context.coordinator.token = focusToken
         context.coordinator.zoom = zoomDelta
+        context.coordinator.fit = fitToken
         view.onCenterChange = onCenterChange
         view.onLongPress = onLongPress
         view.onLoadState = onLoadState
@@ -349,9 +377,15 @@ struct AMapView: UIViewRepresentable {
             context.coordinator.token = focusToken
             uiView.setCenter(focus, animated: true)
         }
+        if context.coordinator.fit != fitToken {
+            context.coordinator.fit = fitToken
+            uiView.setCenter(focus, animated: false)
+            uiView.zoom(toMeters: fitMeters, latitude: focus.latitude, animated: true)
+        }
         if context.coordinator.zoom != zoomDelta {
             let step = zoomDelta - context.coordinator.zoom
             context.coordinator.zoom = zoomDelta
+        context.coordinator.fit = fitToken
             uiView.zoom(by: pow(1.8, CGFloat(step)), animated: true)
         }
     }
