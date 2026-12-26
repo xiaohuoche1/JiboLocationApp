@@ -94,7 +94,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
     private(set) var centerWorld = CGPoint(x: kWorldSize / 2, y: kWorldSize / 2)
     private var scale: CGFloat = 1
     private var minScale: CGFloat = 0.00002
-    private var maxScale: CGFloat = 12
+    private var maxScale: CGFloat = 30
 
     var onCenterChange: ((CLLocationCoordinate2D) -> Void)?
     var onLongPress: ((CLLocationCoordinate2D) -> Void)?
@@ -330,9 +330,23 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         onCenterChange?(currentCoordinate)
     }
 
-    /// 双击：跟随/取消跟随手机方向
+    /// 双击：以点按位置为中心放大一倍
     @objc private func handleDoubleTap(_ g: UITapGestureRecognizer) {
-        onDoubleTap?()
+        guard bounds.width > 1 else { return }
+        let a = tileHost.convert(g.location(in: self), from: self)
+        let hostMid = CGPoint(x: tileHost.bounds.midX, y: tileHost.bounds.midY)
+        let newScale = min(maxScale, scale * 2)
+        guard newScale > scale else { return }
+        let worldX = centerWorld.x + (a.x - hostMid.x) / scale
+        let worldY = centerWorld.y + (a.y - hostMid.y) / scale
+        scale = newScale
+        centerWorld = CGPoint(x: worldX - (a.x - hostMid.x) / newScale,
+                              y: worldY - (a.y - hostMid.y) / newScale)
+        setNeedsLayout()
+        UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseOut]) {
+            self.layoutIfNeeded()
+        }
+        onCenterChange?(currentCoordinate)
     }
 
     @objc private func handlePress(_ g: UILongPressGestureRecognizer) {

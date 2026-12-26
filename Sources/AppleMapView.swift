@@ -90,7 +90,7 @@ struct AppleMapView: UIViewRepresentable {
             let target = follow ? degrees : 0
             if abs(camera.heading - target) < 0.4 { return }
             camera.heading = target
-            map.setCamera(camera, animated: true)
+            map.setCamera(camera, animated: false)
         }
 
         @objc func handlePress(_ g: UILongPressGestureRecognizer) {
@@ -102,6 +102,19 @@ struct AppleMapView: UIViewRepresentable {
         }
 
         @objc func handleDoubleTap(_ g: UITapGestureRecognizer) {
+            guard let map = map else { return }
+            let p = g.location(in: map)
+            let target = map.convert(p, toCoordinateFrom: map)
+            var region = map.region
+            let lat = max(0.00008, region.span.latitudeDelta / 2)
+            let lng = max(0.00008, region.span.longitudeDelta / 2)
+            region.span = MKCoordinateSpan(latitudeDelta: lat, longitudeDelta: lng)
+            region.center = target
+            suppress = true
+            map.setRegion(region, animated: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.suppress = false
+            }
             onDoubleTap?()
         }
     }
@@ -124,6 +137,8 @@ struct AppleMapView: UIViewRepresentable {
         map.showsUserLocation = false
         map.isPitchEnabled = false
         map.pointOfInterestFilter = .includingAll
+        map.showsBuildings = true
+        map.showsTraffic = false
 
         let press = UILongPressGestureRecognizer(target: context.coordinator,
                                                  action: #selector(Coord.handlePress(_:)))

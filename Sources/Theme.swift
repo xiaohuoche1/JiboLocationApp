@@ -20,6 +20,7 @@ enum Theme {
     static let textDim      = Color(hex: 0x6B7480)
     static let textFaint    = Color(hex: 0x9CA4AF)
     static let accent       = Color(hex: 0x0A84FF)
+    static let accentDeep   = Color(hex: 0x0A6BD6)
     static let accentAlt    = Color(hex: 0x54B8FF)
     static let warn         = Color(hex: 0xF59E0B)
 
@@ -174,5 +175,16 @@ struct RoundIconButton: View {
                 .shadow(color: Color(hex: 0x0B2A4A, alpha: 0.14), radius: 12, x: 0, y: 5)
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+/// 点按立刻有反馈的按钮样式，避免「按了没反应」的感觉
+struct PressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

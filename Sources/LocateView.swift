@@ -15,11 +15,14 @@ struct LocateView: View {
     @State private var showSearch = false
     /// 用户自己动过地图（长按 / 缩放 / 双击），之后不让自动定位把视野拽走
     @State private var userMoved = false
+    /// 「当前定位」两段式：第一下定位，第二下切跟随方向
+    @State private var locateStage = false
+    @State private var locateGen = 0
     @State private var zoomDelta = 0
     /// 每次「当前定位」加一，触发放大到约 3 公里视野
     @State private var fitToken = 0
     /// 每次进来先贴到当前定位；「当前定位」按钮再放到 3 公里
-    @State private var fitMeters: CGFloat = 250
+    @State private var fitMeters: CGFloat = 50
     /// 双击地图：跟随手机朝向旋转
     @State private var followHeading = false
 
@@ -52,8 +55,6 @@ struct LocateView: View {
                              followHeading: followHeading,
                              onDoubleTap: {
                                  userMoved = true
-                                 followHeading.toggle()
-                                 store.showToast(followHeading ? "已跟随手机方向，双击回正北" : "地图已回正北")
                              },
                              onCenterChange: { c in
                                  center = c
@@ -88,8 +89,6 @@ struct LocateView: View {
                                  },
                                  onDoubleTap: {
                                      userMoved = true
-                                     followHeading.toggle()
-                                     store.showToast(followHeading ? "已跟随手机方向，双击回正北" : "地图已回正北")
                                  },
                                  onRenderFailed: {
                                      guard !appleFailed else { return }
@@ -147,7 +146,7 @@ struct LocateView: View {
                   animated: false)
             store.suspendSimulationForRealFix()
             locator.shiftToGCJ = store.chinaShift
-            fitMeters = 250
+            fitMeters = 50
             fitToken += 1
             locator.request()
         }
@@ -315,11 +314,12 @@ struct LocateView: View {
                 withAnimation(nil) { zoomDelta += 1 }
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 17, weight: .bold))
                     .foregroundColor(Theme.textDim)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 46, height: 44)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle())
 
             Rectangle().fill(Theme.stroke).frame(width: 22, height: 1)
 
@@ -328,11 +328,12 @@ struct LocateView: View {
                 withAnimation(nil) { zoomDelta -= 1 }
             } label: {
                 Image(systemName: "minus")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 17, weight: .bold))
                     .foregroundColor(Theme.textDim)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 46, height: 44)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle())
         }
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.ultraThinMaterial)
@@ -354,14 +355,11 @@ struct LocateView: View {
                 showSearch = true
             }
             ZStack {
-                RoundIconButton(icon: "location.fill", size: 44, tint: .white, background: Theme.accent) {
-                    store.suspendSimulationForRealFix()
-                    locator.shiftToGCJ = store.chinaShift
-                    locator.request()
-                    // 先把视野收到 3 公里，取到真实坐标后再居中对齐
-                    fitMeters = 3000
-                    fitToken += 1
-                    if locator.denied { store.showToast("未获得定位权限，请在系统设置里打开") }
+                RoundIconButton(icon: followHeading ? "location.north.fill" : "location.fill",
+                                size: 44,
+                                tint: .white,
+                                background: followHeading ? Theme.accentDeep : Theme.accent) {
+                    handleLocateTap()
                 }
                 if locator.busy {
                     ProgressView()
@@ -376,6 +374,32 @@ struct LocateView: View {
     // MARK: - 底部面板
 
     // MARK: - 内部
+
+    /// 点第一下：定位到当前位置 + 50 米视野；点第二下：跟随手机方向
+    private func handleLocateTap() {
+        if locateStage {
+            locateStage = false
+            followHeading.toggle()
+            store.showToast(followHeading ? "已跟随手机方向，再点一次取消" : "已回到正北")
+            return
+        }
+
+        locateStage = true
+        locateGen += 1
+        let gen = locateGen
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
+            if locateGen == gen { locateStage = false }
+        }
+
+        userMoved = false
+        store.suspendSimulationForRealFix()
+        locator.shiftToGCJ = store.chinaShift
+        fitMeters = 50
+        fitToken += 1
+        locator.request()
+        if locator.denied { store.showToast("未获得定位权限，请在系统设置里打开") }
+    }
+
 
     private func focus(on coordinate: CLLocationCoordinate2D, animated: Bool) {
         center = coordinate
