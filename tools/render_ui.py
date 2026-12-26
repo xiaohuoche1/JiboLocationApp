@@ -465,9 +465,9 @@ def page_records():
     semi(img, lambda dd: text(dd, (348, 71), "清空", 12, C_DIM, "reg", anchor="mm"))
 
     rows = [
-        ("故宫博物院", "39.916345, 116.397155", "12-26 21:04", True),
-        ("外滩", "31.239880, 121.490009", "12-25 09:12", False),
-        ("西湖", "30.245000, 120.150000", "12-24 18:40", False),
+        ("故宫博物院", "经度 116.397155  纬度 39.916345", "12-26 21:04", True),
+        ("外滩", "经度 121.490009  纬度 31.239880", "12-25 09:12", False),
+        ("西湖", "经度 120.150000  纬度 30.245000", "12-24 18:40", False),
     ]
     top = 116
     rh = 78
@@ -479,20 +479,17 @@ def page_records():
         round_button(img, 40, y + 26, 0, "none", border=False)  # no-op keep simple
         semi(img, lambda dd, y=y, cur=cur: circle(dd, 40, y + 26, 4.6,
                                                  fill=(C_ACCENT if cur else C_DIM) + (255,)))
-        text(d, (70, y + 14), name, 14, C_TEXT, "bold")
-        if cur:
-            wtag = tw("当前", 9, "bold") + 10
-            capsule(img, (70 + tw(name, 14, "bold") + 8, y + 13,
-                          70 + tw(name, 14, "bold") + 8 + wtag, y + 29),
-                    fill=C_ACCENT + (30,))
-            semi(img, lambda dd, y=y: text(dd, (70 + tw(name, 14, "bold") + 8 + wtag / 2, y + 21),
-                                           "当前", 9, C_ACCENT, "bold", anchor="mm"))
-        text(d, (70, y + 34), coord, 10.5, C_FAINT, "mono")
+        label = "备注：" + name
+        text(d, (70, y + 14), label, 14, C_TEXT, "bold")
+        push_text = "已开启" if cur else "定位"
+        wp = tw(push_text, 11, "bold") + 20
+        capsule(img, (322 - wp, y + 26, 322, y + 52),
+                fill=(C_ACCENT + (255,)) if cur else (C_ACCENT + (26,)))
+        semi(img, lambda dd, y=y, wp=wp, cur=cur, push_text=push_text: text(
+            dd, (322 - wp / 2, y + 39), push_text, 11,
+            (255, 255, 255) if cur else C_ACCENT, "bold", anchor="mm"))
+        text(d, (70, y + 34), coord, 10.5, C_FAINT, "reg")
         text(d, (70, y + 51), when, 10, C_FAINT, "reg")
-        capsule(img, (278, y + 24, 322, y + 54), fill=C_ACCENT + (26,))
-        semi(img, lambda dd, y=y: text(dd, (300, y + 39), "使用", 12, C_ACCENT, "bold",
-                                       anchor="mm"))
-
         def trash(d, y=y):
             x = 344
             d.rounded_rectangle([px(x - 5), px(y + 31), px(x + 5), px(y + 44)],
@@ -503,7 +500,7 @@ def page_records():
         if i < len(rows) - 1:
             hline(img, 30, y + rh, 360)
 
-    text(d, (20, top + rh * len(rows) + 12), "最近保存的 30 条落点会留在这里，点「使用」直接回到该坐标。",
+    text(d, (20, top + rh * len(rows) + 12), "点一条记录立刻定位过去；再点一次同一条就关掉。",
          10.5, C_FAINT, "reg")
 
     tabbar(img, 2)

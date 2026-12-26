@@ -11,7 +11,6 @@ struct LocateView: View {
     @State private var loaded = false
     @State private var showInfo = false
     @State private var showSearch = false
-    @State private var tileFailed = false
 
     private var coordText: String {
         String(format: "%.6f, %.6f", center.latitude, center.longitude)
@@ -35,22 +34,22 @@ struct LocateView: View {
 
     var body: some View {
         ZStack {
-            AMapView(focus: center,
-                     focusToken: token,
-                     onCenterChange: { c in center = c },
-                     onLongPress: { c in
-                         center = c
-                         token += 1
-                         store.showToast("落点已移到长按位置")
-                     },
-                     onLoadState: { ok in tileFailed = !ok })
+            AppleMapView(center: center,
+                         focusToken: token,
+                         onCenterChange: { c in
+                             center = c
+                         },
+                         onLongPress: { c in
+                             center = c
+                             token += 1
+                             store.showToast("落点已移到长按位置")
+                         })
                 .ignoresSafeArea()
 
             marker
 
             VStack(spacing: 0) {
                 topBar
-                compassRow
                 Spacer(minLength: 0)
             }
 
@@ -76,18 +75,6 @@ struct LocateView: View {
                 .padding(.bottom, 214)
             }
 
-            if tileFailed {
-                VStack {
-                    Spacer()
-                    Text("地图瓦片没加载出来，检查网络后再试")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(Capsule().fill(Color(hex: 0x11161D, alpha: 0.82)))
-                        .padding(.bottom, 224)
-                }
-            }
         }
         .overlay(alignment: .bottom) {
             bottomPanel
