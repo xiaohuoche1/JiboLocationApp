@@ -100,6 +100,13 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
     var onLongPress: ((CLLocationCoordinate2D) -> Void)?
     var onLoadState: ((Bool) -> Void)?   // true=有瓦片，false=一张都没加载出来
 
+    /// 所有瓦片放在这个容器里，拖动/缩放/旋转都只动容器，不重排
+    private let tileHost = UIView()
+    private var headingDegrees: Double = 0
+    private var layoutHeading: Double = -999
+    private var followHeading = false
+    var onDoubleTap: (() -> Void)?
+
     private var tileViews: [String: UIImageView] = [:]
     private var panStart: CGPoint = .zero
     private var didLoadAny = false
@@ -131,6 +138,8 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         backgroundColor = UIColor(red: 0.925, green: 0.925, blue: 0.933, alpha: 1)
         clipsToBounds = true
         isMultipleTouchEnabled = true
+        tileHost.isUserInteractionEnabled = false
+        addSubview(tileHost)
 
         let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
         pan.delegate = self
@@ -193,6 +202,20 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         }
     }
 
+    /// 跟随手机方向：地图随朝向旋转（再调用一次 follow=false 回正北）
+    func setHeading(_ degrees: Double, follow: Bool) {
+        let changed = follow != followHeading
+        headingDegrees = degrees
+        followHeading = follow
+        let drift = abs(degrees - layoutHeading)
+        if changed || drift > 12 {
+            setNeedsLayout()
+            layoutIfNeeded()
+        } else {
+            applyHostTransform()
+        }
+    }
+
     func setScale(_ s: CGFloat) {
         scale = min(maxScale, max(minScale, s))
         setNeedsLayout()
@@ -222,9 +245,10 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         switch g.state {
         case .changed:
             let t = g.translation(in: self)
+            let v = t.applying(tileHost.transform.inverted())
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            layer.sublayerTransform = CATransform3DMakeTranslation(t.x, t.y, 0)
+            tileHost.layer.sublayerTransform = CATransform3DMakeTranslation(v.x, v.y, 0)
             CATransaction.commit()
             if hypot(t.x, t.y) > 150 {
                 applyPan(t)
@@ -242,7 +266,8 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         }
     }
 
-    private func applyPan(_ t: CGPoint) {
+    private func applyPan(_ screenT: CGPoint) {
+        let t = screenT.applying(tileHost.transform.inverted())
         var p = CGPoint(x: centerWorld.x - t.x / scale, y: centerWorld.y - t.y / scale)
         p.y = min(CGFloat(kWorldSize) - 1, max(1, p.y))
         var wrapped = p.x.truncatingRemainder(dividingBy: CGFloat(kWorldSize))
@@ -257,7 +282,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
     private func resetPreview() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer.sublayerTransform = CATransform3DIdentity
+        tileHost.layer.sublayerTransform = CATransform3DIdentity
         CATransaction.commit()
     }
 
@@ -268,7 +293,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
     @objc private func handlePinch(_ g: UIPinchGestureRecognizer) {
         switch g.state {
         case .began:
-            pinchAnchor = g.location(in: self)
+            pinchAnchor = tileHost.convert(g.location(in: self), from: self)
             pinchBaseScale = scale
         case .changed:
             let s = min(maxScale, max(minScale, pinchBaseScale * g.scale)) / pinchBaseScale
@@ -278,7 +303,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
                                          CATransform3DMakeTranslation(-a.x, -a.y, 0)))
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            layer.sublayerTransform = t
+            tileHost.layer.sublayerTransform = t
             CATransaction.commit()
         case .ended, .cancelled, .failed:
             commitPinch(anchor: pinchAnchor,
@@ -290,40 +315,29 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
 
     private func commitPinch(anchor: CGPoint, newScale: CGFloat) {
         guard bounds.width > 1 else { return }
-        let worldX = centerWorld.x + (anchor.x - bounds.midX) / scale
-        let worldY = centerWorld.y + (anchor.y - bounds.midY) / scale
+        let hostMid = CGPoint(x: tileHost.bounds.midX, y: tileHost.bounds.midY)
+        let worldX = centerWorld.x + (anchor.x - hostMid.x) / scale
+        let worldY = centerWorld.y + (anchor.y - hostMid.y) / scale
         scale = newScale
-        centerWorld = CGPoint(x: worldX - (anchor.x - bounds.midX) / newScale,
-                              y: worldY - (anchor.y - bounds.midY) / newScale)
+        centerWorld = CGPoint(x: worldX - (anchor.x - hostMid.x) / newScale,
+                              y: worldY - (anchor.y - hostMid.y) / newScale)
         resetPreview()
         setNeedsLayout()
         layoutIfNeeded()
         onCenterChange?(currentCoordinate)
     }
 
-    /// 双击地图：以点按位置为中心放大一倍
+    /// 双击：跟随/取消跟随手机方向
     @objc private func handleDoubleTap(_ g: UITapGestureRecognizer) {
-        guard bounds.width > 1 else { return }
-        let a = g.location(in: self)
-        let newScale = min(maxScale, scale * 2)
-        guard newScale > scale else { return }
-        let worldX = centerWorld.x + (a.x - bounds.midX) / scale
-        let worldY = centerWorld.y + (a.y - bounds.midY) / scale
-        scale = newScale
-        centerWorld = CGPoint(x: worldX - (a.x - bounds.midX) / newScale,
-                              y: worldY - (a.y - bounds.midY) / newScale)
-        setNeedsLayout()
-        UIView.animate(withDuration: 0.24, delay: 0, options: [.curveEaseOut]) {
-            self.layoutIfNeeded()
-        }
-        onCenterChange?(currentCoordinate)
+        onDoubleTap?()
     }
 
     @objc private func handlePress(_ g: UILongPressGestureRecognizer) {
         guard g.state == .began else { return }
-        let p = g.location(in: self)
-        let world = CGPoint(x: centerWorld.x + (p.x - bounds.midX) / scale,
-                            y: centerWorld.y + (p.y - bounds.midY) / scale)
+        let p = tileHost.convert(g.location(in: self), from: self)
+        let hostMid = CGPoint(x: tileHost.bounds.midX, y: tileHost.bounds.midY)
+        let world = CGPoint(x: centerWorld.x + (p.x - hostMid.x) / scale,
+                            y: centerWorld.y + (p.y - hostMid.y) / scale)
         let coordinate = Self.coordinate(world)
         centerWorld = world
         setNeedsLayout()
@@ -336,6 +350,17 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         super.layoutSubviews()
         guard bounds.width > 1, bounds.height > 1 else { return }
 
+        // 容器比屏幕大一圈，旋转后四角才不会露底
+        let cover = coverageFactor()
+        tileHost.transform = .identity
+        tileHost.frame = CGRect(x: bounds.midX - bounds.width * cover / 2,
+                                y: bounds.midY - bounds.height * cover / 2,
+                                width: bounds.width * cover,
+                                height: bounds.height * cover)
+        let hostW = tileHost.bounds.width
+        let hostH = tileHost.bounds.height
+        layoutHeading = headingDegrees
+
         let zFloat = log2(Double(scale)) + Double(Self.zBase) + 1.0
         let tileZ = max(1, min(18, Int(zFloat.rounded())))
         let factor = pow(2.0, Double(tileZ - Self.zBase))     // 每世界像素多少瓦片像素
@@ -343,8 +368,8 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         let tileScreen = 256 * tileScale
         let tilesPerAxis = 1 << tileZ
 
-        let halfW = bounds.width / 2 / scale
-        let halfH = bounds.height / 2 / scale
+        let halfW = hostW / 2 / scale
+        let halfH = hostH / 2 / scale
         let minX = centerWorld.x - halfW, maxX = centerWorld.x + halfW
         let minY = centerWorld.y - halfH, maxY = centerWorld.y + halfH
 
@@ -363,8 +388,8 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
 
                 let worldX = Double(tx) * 256 / factor
                 let worldY = Double(ty) * 256 / factor
-                let originX = CGFloat((worldX - Double(centerWorld.x)) * Double(scale)) + bounds.midX
-                let originY = CGFloat((worldY - Double(centerWorld.y)) * Double(scale)) + bounds.midY
+                let originX = CGFloat((worldX - Double(centerWorld.x)) * Double(scale)) + hostW / 2
+                let originY = CGFloat((worldY - Double(centerWorld.y)) * Double(scale)) + hostH / 2
                 let pixel = 1.0 / UIScreen.main.scale
                 let alignedX = (originX / pixel).rounded() * pixel
                 let alignedY = (originY / pixel).rounded() * pixel
@@ -384,6 +409,26 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
             tileViews[key]?.removeFromSuperview()
             tileViews.removeValue(forKey: key)
         }
+
+        applyHostTransform()
+    }
+
+    /// 当前朝向下，容器要放大多少倍才能盖住屏幕
+    private func coverageFactor() -> CGFloat {
+        guard followHeading else { return 1 }
+        let a = headingDegrees * .pi / 180
+        let w = bounds.width, h = bounds.height
+        let needW = abs(w * cos(a)) + abs(h * sin(a))
+        let needH = abs(w * sin(a)) + abs(h * cos(a))
+        return min(2.6, max(1, max(needW / w, needH / h)))
+    }
+
+    private func applyHostTransform() {
+        let angle = followHeading ? -headingDegrees * .pi / 180 : 0
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        tileHost.transform = CGAffineTransform(rotationAngle: CGFloat(angle))
+        CATransaction.commit()
     }
 
     private func makeTileView(_ key: String) -> UIImageView {
@@ -395,7 +440,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         v.layer.shouldRasterize = false
         v.backgroundColor = UIColor(red: 0.925, green: 0.925, blue: 0.933, alpha: 1)
         v.isUserInteractionEnabled = false
-        addSubview(v)
+        tileHost.addSubview(v)
         tileViews[key] = v
         return v
     }
@@ -428,6 +473,9 @@ struct AMapView: UIViewRepresentable {
     var zoomDelta: Int
     var fitMeters: CGFloat
     var fitToken: Int
+    var headingDegrees: Double
+    var followHeading: Bool
+    var onDoubleTap: () -> Void
     var onCenterChange: (CLLocationCoordinate2D) -> Void
     var onLongPress: (CLLocationCoordinate2D) -> Void
     var onLoadState: (Bool) -> Void
@@ -449,6 +497,7 @@ struct AMapView: UIViewRepresentable {
         view.onCenterChange = onCenterChange
         view.onLongPress = onLongPress
         view.onLoadState = onLoadState
+        view.onDoubleTap = onDoubleTap
         return view
     }
 
@@ -457,6 +506,7 @@ struct AMapView: UIViewRepresentable {
             context.coordinator.token = focusToken
             uiView.setCenter(focus, animated: true)
         }
+        uiView.setHeading(headingDegrees, follow: followHeading)
         if context.coordinator.fit != fitToken {
             context.coordinator.fit = fitToken
             uiView.setCenter(focus, animated: false)

@@ -15,6 +15,8 @@ struct LocateView: View {
     @State private var zoomDelta = 0
     /// 每次「当前定位」加一，触发放大到约 3 公里视野
     @State private var fitToken = 0
+    /// 双击地图：跟随手机朝向旋转
+    @State private var followHeading = false
 
     private var coordText: String {
         String(format: "%.6f, %.6f", center.latitude, center.longitude)
@@ -39,6 +41,12 @@ struct LocateView: View {
                      zoomDelta: zoomDelta,
                      fitMeters: 3000,
                      fitToken: fitToken,
+                     headingDegrees: heading.degrees,
+                     followHeading: followHeading,
+                     onDoubleTap: {
+                         followHeading.toggle()
+                         store.showToast(followHeading ? "已跟随手机方向，双击回正北" : "地图已回正北")
+                     },
                      onCenterChange: { c in
                          center = c
                      },
