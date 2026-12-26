@@ -12,6 +12,8 @@
 	<true/>
 	<key>com.apple.private.skip-library-validation</key>
 	<true/>
+	<key>com.apple.locationd.simulation</key>
+	<true/>
 	<key>get-task-allow</key>
 	<true/>
 	<key>com.apple.security.exception.files.absolute-path.read-write</key>

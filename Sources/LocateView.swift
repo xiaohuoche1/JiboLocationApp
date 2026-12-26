@@ -17,6 +17,18 @@ struct LocateView: View {
         String(format: "%.6f, %.6f", center.latitude, center.longitude)
     }
 
+    private var statusText: String {
+        if store.simActive { return "虚拟定位中" }
+        if store.active { return "模拟未生效" }
+        return "未启用"
+    }
+
+    private var statusColor: Color {
+        if store.simActive { return Theme.accent }
+        if store.active { return Theme.warn }
+        return Theme.textFaint
+    }
+
     private var favorited: Bool {
         store.isFavorited(lat: center.latitude, lng: center.longitude)
     }
@@ -49,7 +61,7 @@ struct LocateView: View {
                     sideButtons
                 }
                 .padding(.trailing, 14)
-                .padding(.bottom, 296)
+                .padding(.bottom, 214)
             }
 
             if tileFailed {
@@ -61,7 +73,7 @@ struct LocateView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
                         .background(Capsule().fill(Color(hex: 0x11161D, alpha: 0.82)))
-                        .padding(.bottom, 268)
+                        .padding(.bottom, 224)
                 }
             }
         }
@@ -90,7 +102,8 @@ struct LocateView: View {
         }
         .alert(isPresented: $showInfo) {
             Alert(title: Text("怎么用"),
-                  message: Text("· 拖动地图，中间落点就是目标坐标\n· 长按地图任意位置，落点直接跳过去\n· 右上角指南针显示手机朝向（红针指北）\n· 「搜索地址」按地名找点，点结果即落点\n\n当前：\(store.mode.title) · \(store.scopeText)\n配置域：local.jibo.location"),
+                  message: Text("· 拖动地图，中间落点就是目标坐标\n· 长按地图任意位置，落点直接跳过去\n· 右上角指南针显示手机朝向（红针指北）\n· 右下角放大镜：搜地名，点结果即落点
+· 总开关打开即接管系统定位（无需越狱注入）\n\n当前：\(store.mode.title) · \(store.scopeText)\n配置域：local.jibo.location"),
                   dismissButton: .default(Text("知道了")))
         }
         .sheet(isPresented: $showSearch) {
@@ -116,9 +129,9 @@ struct LocateView: View {
 
             HStack(spacing: 6) {
                 Circle()
-                    .fill(store.active ? Theme.accent : Theme.textFaint)
+                    .fill(statusColor)
                     .frame(width: 6, height: 6)
-                Text(store.active ? "虚拟定位中" : "未启用")
+                Text(statusText)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(Theme.text)
             }
@@ -188,6 +201,9 @@ struct LocateView: View {
                       animated: true)
                 store.showToast("已对准落点")
             }
+            RoundIconButton(icon: "magnifyingglass", size: 44) {
+                showSearch = true
+            }
         }
     }
 
@@ -206,34 +222,6 @@ struct LocateView: View {
                             .foregroundColor(Theme.text)
                     }
                     Spacer()
-                    Button {
-                        showSearch = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "magnifyingglass")
-                            Text("搜索地址")
-                        }
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundColor(Theme.accent)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(Theme.accent.opacity(0.10)))
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Rectangle().fill(Theme.stroke).frame(height: 1)
-
-                HStack(spacing: 8) {
-                    Image(systemName: "mappin.circle.fill")
-                        .font(.system(size: 14))
-                        .foregroundColor(Theme.accent)
-                    TextField("地点名称", text: $store.placeName)
-                        .font(.system(size: 14))
-                        .foregroundColor(Theme.text)
-                        .textInputAutocapitalization(.never)
-                        .disableAutocorrection(true)
-                    Spacer(minLength: 6)
                     Toggle("", isOn: $store.power)
                         .labelsHidden()
                         .tint(Theme.accent)

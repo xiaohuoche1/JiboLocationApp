@@ -46,7 +46,7 @@ final class TileLoader {
 
         let host = "webrd0\(abs(x + y) % 4 + 1).is.autonavi.com"
         guard let url = URL(string:
-            "https://\(host)/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x=\(x)&y=\(y)&z=\(z)") else {
+            "https://\(host)/appmaptile?lang=zh_cn&size=1&scl=2&style=8&x=\(x)&y=\(y)&z=\(z)") else {
             finish(key, nil, done)
             return
         }
@@ -232,7 +232,11 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
                 let worldY = Double(ty) * 256 / factor
                 let originX = CGFloat((worldX - Double(centerWorld.x)) * Double(scale)) + bounds.midX
                 let originY = CGFloat((worldY - Double(centerWorld.y)) * Double(scale)) + bounds.midY
-                let frame = CGRect(x: originX, y: originY, width: tileScreen + 0.6, height: tileScreen + 0.6)
+                let pixel = 1.0 / UIScreen.main.scale
+                let alignedX = (originX / pixel).rounded() * pixel
+                let alignedY = (originY / pixel).rounded() * pixel
+                let alignedW = (tileScreen / pixel).rounded() * pixel + pixel
+                let frame = CGRect(x: alignedX, y: alignedY, width: alignedW, height: alignedW)
 
                 let view = tileViews[key] ?? makeTileView(key)
                 view.frame = frame
@@ -252,6 +256,10 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
     private func makeTileView(_ key: String) -> UIImageView {
         let v = UIImageView()
         v.contentMode = .scaleToFill
+        v.layer.magnificationFilter = .trilinear
+        v.layer.minificationFilter = .trilinear
+        v.layer.allowsEdgeAntialiasing = true
+        v.layer.shouldRasterize = false
         v.backgroundColor = UIColor(red: 0.955, green: 0.945, blue: 0.915, alpha: 1)
         v.isUserInteractionEnabled = false
         addSubview(v)

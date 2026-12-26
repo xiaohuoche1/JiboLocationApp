@@ -4,11 +4,17 @@ import CoreLocation
 
 final class Store: ObservableObject {
     @Published var power: Bool {
-        didSet { PrefBridge.setBool(power, key: PrefBridge.Key.power) }
+        didSet {
+            PrefBridge.setBool(power, key: PrefBridge.Key.power)
+            syncLocationSimulation()
+        }
     }
 
     @Published var mode: EffectMode {
-        didSet { PrefBridge.setInt(mode.rawValue, key: PrefBridge.Key.mode) }
+        didSet {
+            PrefBridge.setInt(mode.rawValue, key: PrefBridge.Key.mode)
+            syncLocationSimulation()
+        }
     }
 
     @Published var latitude: Double
@@ -20,7 +26,10 @@ final class Store: ObservableObject {
 
     /// 勾选的目标应用 bundle id
     @Published var enabledIDs: Set<String> {
-        didSet { PrefBridge.setArray(enabledIDs.sorted(), key: PrefBridge.Key.apps) }
+        didSet {
+            PrefBridge.setArray(enabledIDs.sorted(), key: PrefBridge.Key.apps)
+            syncLocationSimulation()
+        }
     }
 
     @Published var records: [RecordEntry] {
@@ -39,7 +48,11 @@ final class Store: ObservableObject {
 
     @Published var toast: String?
 
+    /// 系统级定位模拟是否已经接管成功
+    @Published var simActive = false
+
     private var didScan = false
+    private var simSignature = ""
 
     init() {
         let s = PrefBridge.snapshot()
@@ -51,6 +64,24 @@ final class Store: ObservableObject {
         enabledIDs = Set(s.apps)
         records = PrefBridge.loadRecords()
         favorites = Set(UserDefaults.standard.stringArray(forKey: "JiboLocation.Favorites") ?? [])
+        if active { syncLocationSimulation(force: true) }
+    }
+
+    // MARK: - 系统定位模拟
+
+    /// 把「开关 + 坐标」推给 locationd：active 时接管，否则停掉
+    func syncLocationSimulation(force: Bool = false) {
+        let signature = active ? String(format: "%d|%.7f|%.7f", 1, latitude, longitude) : "off"
+        if !force && signature == simSignature { return }
+        simSignature = signature
+
+        if active {
+            let ok = JiboLocSimStart(latitude, longitude)
+            simActive = ok
+        } else {
+            JiboLocSimStop()
+            simActive = false
+        }
     }
 
     // MARK: - 派生状态
@@ -159,7 +190,12 @@ final class Store: ObservableObject {
         }
 
         insertRecord(name: finalName, lat: lat, lng: lng)
-        showToast("已落点 \(String(format: "%.4f, %.4f", lat, lng))")
+        syncLocationSimulation(force: true)
+        if active {
+            showToast(simActive ? "已接管系统定位" : "坐标已存，系统模拟接口不可用")
+        } else {
+            showToast("坐标已存，总开关没开")
+        }
     }
 
     /// 只收藏这个点，不改当前生效坐标
@@ -215,7 +251,8 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
     override init() {
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.distanceFilter = kCLDistanceFilterNone
     }
 
     func request() {
@@ -223,6 +260,9 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
         case .authorizedWhenInUse, .authorizedAlways:
+            if #available(iOS 14.0, *) {
+                manager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: "PreciseLocation")
+            }
             manager.requestLocation()
         default:
             denied = true
@@ -241,8 +281,10 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let c = locations.last?.coordinate else { return }
-        coordinate = c
+        // 取时间最新的一条，避免拿到缓存里几十公里外的旧点
+        let newest = locations.max { $0.timestamp < $1.timestamp }
+        guard let location = newest else { return }
+        coordinate = location.coordinate
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}

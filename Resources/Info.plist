@@ -24,6 +24,11 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>PreciseLocation</key>
+		<string>需要高精度定位，才能把地图准确挪到你当前位置。</string>
+	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>用于把地图移动到你的真实位置，作为落点参考。</string>
 	<key>UILaunchScreen</key>
