@@ -416,10 +416,11 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
     /// 当前朝向下，容器要放大多少倍才能盖住屏幕
     private func coverageFactor() -> CGFloat {
         guard followHeading else { return 1 }
-        let a = headingDegrees * .pi / 180
+        let a = CGFloat(headingDegrees * Double.pi / 180)
         let w = bounds.width, h = bounds.height
-        let needW = abs(w * cos(a)) + abs(h * sin(a))
-        let needH = abs(w * sin(a)) + abs(h * cos(a))
+        let ca = abs(cos(a)), sa = abs(sin(a))
+        let needW = w * ca + h * sa
+        let needH = w * sa + h * ca
         return min(2.6, max(1, max(needW / w, needH / h)))
     }
 
