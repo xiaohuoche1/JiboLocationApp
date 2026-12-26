@@ -83,7 +83,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
 
     private(set) var centerWorld = CGPoint(x: kWorldSize / 2, y: kWorldSize / 2)
     private var scale: CGFloat = 1
-    private var minScale: CGFloat = 0.35
+    private var minScale: CGFloat = 0.00002
     private var maxScale: CGFloat = 12
 
     var onCenterChange: ((CLLocationCoordinate2D) -> Void)?
@@ -224,7 +224,7 @@ final class AMapTileUIView: UIView, UIGestureRecognizerDelegate {
         guard bounds.width > 1, bounds.height > 1 else { return }
 
         let zFloat = log2(Double(scale)) + Double(Self.zBase) + 1.0
-        let tileZ = max(3, min(18, Int(zFloat.rounded())))
+        let tileZ = max(1, min(18, Int(zFloat.rounded())))
         let factor = pow(2.0, Double(tileZ - Self.zBase))     // 每世界像素多少瓦片像素
         let tileScale = scale / CGFloat(factor)               // 瓦片显示缩放
         let tileScreen = 256 * tileScale
