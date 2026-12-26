@@ -41,6 +41,11 @@ final class Store: ObservableObject {
         didSet { UserDefaults.standard.set(Array(favorites), forKey: "JiboLocation.Favorites") }
     }
 
+    /// 底图是否强制用高德栅格（默认走苹果地图）
+    @Published var mapTiles: Bool {
+        didSet { UserDefaults.standard.set(mapTiles, forKey: "JiboLocation.UseTiles") }
+    }
+
     /// 国内坐标系校正：系统定位是 WGS-84，高德瓦片是 GCJ-02，默认开启
     @Published var chinaShift: Bool {
         didSet {
@@ -72,6 +77,7 @@ final class Store: ObservableObject {
         enabledIDs = Set(s.apps)
         records = PrefBridge.loadRecords()
         favorites = Set(UserDefaults.standard.stringArray(forKey: "JiboLocation.Favorites") ?? [])
+        mapTiles = UserDefaults.standard.bool(forKey: "JiboLocation.UseTiles")
         if UserDefaults.standard.object(forKey: "JiboLocation.ChinaShift") == nil {
             chinaShift = true
         } else {

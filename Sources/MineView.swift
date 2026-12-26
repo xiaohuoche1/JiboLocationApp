@@ -28,6 +28,7 @@ struct MineView: View {
                 brandCard
                 developerCard
                 modeCard
+                baseMapCard
                 shiftCard
 
             }
@@ -36,6 +37,48 @@ struct MineView: View {
             .padding(.bottom, 96)
         }
         .background(Theme.bg.ignoresSafeArea())
+    }
+
+    private var baseMapCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "map.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Theme.accent)
+                Text("底图")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Theme.text)
+                Spacer(minLength: 0)
+                Text(store.mapTiles ? "高德瓦片" : "苹果地图")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(store.mapTiles ? Theme.textDim : Theme.accent)
+                Toggle("", isOn: Binding(
+                    get: { store.mapTiles },
+                    set: { store.mapTiles = $0 }
+                ))
+                .labelsHidden()
+                .toggleStyle(SwitchToggleStyle(tint: Theme.accent))
+            }
+            Text("默认接苹果地图，国内底图即高德数据，街道名、楼号都有。若发现地图一片空白（巨魔 / 无沙箱环境偶尔取不到瓦片），打开这个开关改用本机自绘的高德栅格。")
+                .font(.system(size: 12))
+                .foregroundColor(Theme.textFaint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.ultraThinMaterial)
+        )
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.white.opacity(0.66))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.glassStroke, lineWidth: 1)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.stroke, lineWidth: 0.7)
+        )
+        .shadow(color: Theme.cardShadow, radius: 14, x: 0, y: 6)
     }
 
     private var shiftCard: some View {

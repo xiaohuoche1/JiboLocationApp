@@ -9,6 +9,8 @@ struct LocateView: View {
     @State private var center = CLLocationCoordinate2D(latitude: 39.908722, longitude: 116.397499)
     @State private var token = 0
     @State private var loaded = false
+    /// 苹果地图在巨魔/无沙箱环境偶尔渲染空白，检测到就回退
+    @State private var appleFailed = false
     @State private var showInfo = false
     @State private var showSearch = false
     @State private var pulse = false
@@ -38,29 +40,59 @@ struct LocateView: View {
 
     var body: some View {
         ZStack {
-            AMapView(focus: center,
-                     focusToken: token,
-                     zoomDelta: zoomDelta,
-                     fitMeters: fitMeters,
-                     fitToken: fitToken,
-                     headingDegrees: heading.degrees,
-                     followHeading: followHeading,
-                     onDoubleTap: {
-                         followHeading.toggle()
-                         store.showToast(followHeading ? "已跟随手机方向，双击回正北" : "地图已回正北")
-                     },
-                     onCenterChange: { c in
-                         center = c
-                     },
-                     onLongPress: { c in
-                         center = c
-                         token += 1
-                         // 长按即定位生效，不再让用户确认
-                         if !store.power { store.power = true }
-                         store.applyWithAddress(lat: c.latitude, lng: c.longitude)
-                         store.showToast("已定位到长按位置")
-                     },
-                     onLoadState: { _ in })
+            Group {
+                if store.mapTiles || appleFailed {
+                    AMapView(focus: center,
+                             focusToken: token,
+                             zoomDelta: zoomDelta,
+                             fitMeters: fitMeters,
+                             fitToken: fitToken,
+                             headingDegrees: heading.degrees,
+                             followHeading: followHeading,
+                             onDoubleTap: {
+                                 followHeading.toggle()
+                                 store.showToast(followHeading ? "已跟随手机方向，双击回正北" : "地图已回正北")
+                             },
+                             onCenterChange: { c in
+                                 center = c
+                             },
+                             onLongPress: { c in
+                                 center = c
+                                 token += 1
+                                 if !store.power { store.power = true }
+                                 store.applyWithAddress(lat: c.latitude, lng: c.longitude)
+                                 store.showToast("已定位到长按位置")
+                             },
+                             onLoadState: { _ in })
+                } else {
+                    AppleMapView(focus: center,
+                                 focusToken: token,
+                                 zoomDelta: zoomDelta,
+                                 fitMeters: fitMeters,
+                                 fitToken: fitToken,
+                                 headingDegrees: heading.degrees,
+                                 followHeading: followHeading,
+                                 onCenterChange: { c in
+                                     center = c
+                                 },
+                                 onLongPress: { c in
+                                     center = c
+                                     token += 1
+                                     if !store.power { store.power = true }
+                                     store.applyWithAddress(lat: c.latitude, lng: c.longitude)
+                                     store.showToast("已定位到长按位置")
+                                 },
+                                 onDoubleTap: {
+                                     followHeading.toggle()
+                                     store.showToast(followHeading ? "已跟随手机方向，双击回正北" : "地图已回正北")
+                                 },
+                                 onRenderFailed: {
+                                     guard !appleFailed else { return }
+                                     appleFailed = true
+                                     store.showToast("当前环境取不到苹果地图底图，已切高德瓦片")
+                                 })
+                }
+            }
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
