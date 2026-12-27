@@ -422,14 +422,4 @@ struct LocateView: View {
         markerTask?.cancel()
         markerCoord = c
     }
-
-    private func focus(on coordinate: CLLocationCoordinate2D, animated: Bool) {
-        center = coordinate
-        token += 1
-    }
-
-    /// 定位点固定在屏幕中心，地图回调的偏移一律忽略
-    private func pushMarker(_ p: CGPoint) {
-        if markerOffset != .zero { markerOffset = .zero }
-    }
 }
