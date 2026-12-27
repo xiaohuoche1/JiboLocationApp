@@ -1,0 +1,63 @@
+name: Build Inject Deb
+on:
+  push:
+    paths:
+      - 'Inject/**'
+      - '.github/workflows/build-inject-deb.yml'
+  workflow_dispatch:
+jobs:
+  dylib:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile dylib
+        run: |
+          set -e
+          mkdir -p out
+          xcrun -sdk iphoneos clang -arch arm64 -dynamiclib -fobjc-arc \
+            -miphoneos-version-min=15.0 \
+            -framework Foundation -framework CoreLocation -framework UIKit \
+            -install_name @executable_path/JiboLocInject.dylib \
+            -o out/JiboLocInject.dylib Inject/JiboLocInject.m
+          codesign -f -s - out/JiboLocInject.dylib
+          lipo -info out/JiboLocInject.dylib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dylib
+          path: out/JiboLocInject.dylib
+
+  package:
+    needs: dylib
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dylib
+          path: dylib
+      - name: Build debs
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq dpkg >/dev/null 2>&1
+          VERSION=1.0.0
+          build_one() {
+            SCHEME="$1"; PREFIX="$2"; ARCH="$3"
+            ROOT="build/$SCHEME"
+            DEST="$ROOT$PREFIX/Library/MobileSubstrate/DynamicLibraries"
+            rm -rf "$ROOT"
+            mkdir -p "$DEST" "$ROOT/DEBIAN"
+            cp dylib/JiboLocInject.dylib "$DEST/JiboLocInject.dylib"
+            cp Inject/JiboLocInject.plist "$DEST/JiboLocInject.plist"
+            sed -e "s/@VERSION@/$VERSION/" -e "s/@ARCH@/$ARCH/" Inject/control.in > "$ROOT/DEBIAN/control"
+            dpkg-deb -Zgzip --root-owner-group --build "$ROOT" "JiboLocInject-$VERSION-$SCHEME.deb" >/dev/null
+            echo "== JiboLocInject-$VERSION-$SCHEME.deb"
+            dpkg-deb -I "JiboLocInject-$VERSION-$SCHEME.deb" | sed -n '1,14p'
+            dpkg-deb -c "JiboLocInject-$VERSION-$SCHEME.deb"
+          }
+          build_one rootless /var/jb iphoneos-arm64
+          build_one roothide /var/containers/Bundle/tweaksupport iphoneos-arm64e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JiboLocInject-debs
+          path: JiboLocInject-*.deb

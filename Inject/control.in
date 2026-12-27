@@ -1,0 +1,9 @@
+Package: com.jiboteng.jibolocinject
+Name: 季伯定位注入
+Version: @VERSION@
+Architecture: @ARCH@
+Description: 让「指定应用」按 App 生效：只改被注入进程的定位坐标，不影响系统全局定位
+Maintainer: winaviation-tweaks—季伯腾
+Author: winaviation-tweaks—季伯腾
+Section: Tweaks
+Depends: firmware (>= 15.0)

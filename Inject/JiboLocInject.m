@@ -44,6 +44,11 @@ static void reload(void) {
         BOOL global = (mode == nil) || (mode.integerValue == 0);
         double la = lat.doubleValue, ln = lng.doubleValue;
         NSString *bid = [[NSBundle mainBundle] bundleIdentifier] ?: @"";
+        // 系统 App / 守护进程一律不碰
+        if (bid.length == 0 || [bid hasPrefix:@"com.apple."]) {
+            gApply = NO;
+            return;
+        }
         BOOL inScope = [apps isKindOfClass:[NSArray class]] && [apps containsObject:bid];
 
         gApply = enabled && (global || inScope);
